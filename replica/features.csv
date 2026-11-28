@@ -1,0 +1,33 @@
+feature,area,priority,original,clone,notes
+Profile picker (Who's Watching) with standard and Kids profiles,profiles,must,yes,yes,Implemented on /profiles with Joel Maya and Kip (Kids) plus Add/Edit/Delete
+Create edit and switch active profile,profiles,must,yes,yes,Persisted per-profile state with TopNav dropdown switcher
+Sticky top navbar transitioning transparent to solid on scroll,navigation,must,yes,yes,Scroll listener switches gradient scrim to obsidian backdrop blur
+Signed-in hero billboard with play and more info actions,browse,must,yes,yes,Full-bleed artwork/preview hero with Play/Resume and More Info CTA
+Hero muted trailer/preview toggle and maturity badge,browse,should,yes,yes,Muted ambient loop toggle + replay + maturity rating strip
+Horizontal carousel rows with left/right chevron navigation and page pips,browse,must,yes,yes,Smooth horizontal rail with hover chevrons and active pagination pips
+Continue Watching row with progress bars and resume time,browse,must,yes,yes,Synchronized live from HTML5 player progress & episode markers
+Top 10 numbered showcase row with giant rank numerals,browse,must,yes,yes,Giant outlined numerals paired with 2:3 vertical Top 10 posters
+Card hover-expand quick preview with Play My List Like and Details,browse,must,yes,yes,240ms dwell hover expansion with edge clamping and zero row clipping
+Category tabs (Home Series Films New & Popular My List),navigation,must,yes,yes,Dedicated routes for Home /browse/series /browse/films /browse/new-popular /my-list
+Genre dropdown filtering within Series and Films,browse,should,yes,yes,Live genre selector in category sub-header
+Instant search across titles cast and genres with zero-state suggestions,search,must,yes,yes,/search?q= plus expandable navbar input and / keyboard shortcut
+My List add/remove sync across cards detail modal and My List page,watchlist,must,yes,yes,Synced in real time across every card modal and /my-list
+Title Detail modal with metadata badges cast and More Like This grid,details,must,yes,yes,Full modal overlay with live muted preview and similar titles
+Series season selector and episode list with per-episode progress,details,must,yes,yes,Multi-season dropdown + numbered episode cards with progress bars
+Fullscreen HTML5 theater video player with auto-hiding idle HUD,player,must,yes,yes,H.264/AAC playback on /watch/[id] with 3s auto-hiding HUD and cursor
+Play/Pause and +/-10s skip controls with animated feedback,player,must,yes,yes,Center burst feedback for Play Pause -10s and +10s
+Interactive seek scrubber with buffered track and hover preview thumbnail,player,must,yes,yes,Extracted frame stills + chapter label + timecode tooltip on hover
+Skip Intro pill appearing in intro time window (plus S shortcut),player,must,yes,yes,Renders inside intro window and jumps cleanly past intro
+Next Episode autoplay countdown card in final credits window,player,must,yes,yes,10s countdown overlay with Play Next Now and Watch Credits
+Audio & Subtitles menu toggling live WebVTT closed captions,player,must,yes,yes,Synced WebVTT English CC & Espanol tracks + Audio track selector
+Playback speed selector (0.5x to 2x),player,should,yes,yes,Interactive popover updating HTML5 playbackRate live
+In-player Episodes drawer for switching seasons/episodes without leaving player,player,should,yes,yes,Drawer inside player with season selector and direct switch
+Volume mute toggle and pop-up volume slider,player,must,yes,yes,Mute toggle + continuous slider + ArrowUp/ArrowDown shortcut
+Fullscreen and Picture-in-Picture controls,player,should,yes,yes,Native Fullscreen API + PiP triggers
+Netflix-style keyboard shortcuts (Space/K Arrows M F S C Esc ?),player,should,yes,yes,Full keyboard binding suite plus shortcuts modal (?)
+Manage and remove items from Continue Watching row,watchlist,could,yes,yes,Clear progress from Continue Watching cards and /my-list history
+Ratings (Thumbs Up / Love) persisted per profile,watchlist,could,yes,yes,Persisted per profile across hover cards and detail modal
+View mode toggle (Curated Rows vs Poster Grid) on Category pages,browse,could,yes,yes,Rows vs Grid switcher on /browse/[category]
+Copyrighted Netflix catalog and DRM/Widevine streams,media,must,yes,skip,Clean-room replacement with original Hub catalog and locally encoded H.264/AAC demo streams
+Subscription billing and household device enforcement,billing,should,yes,skip,Out of scope for the signed-in media presentation & player slice
+Native smart TV / Chromecast hardware casting SDK,player,could,yes,skip,Requires proprietary TV hardware SDKs
