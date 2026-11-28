@@ -1,0 +1,15 @@
+# Enforce deploying ONLY runtime Next.js app + public media/artwork assets to Vercel
+# Keep documentation, Replica architecture/study records, and scratch files in Git only
+replica/
+README.md
+*.md
+
+# Build / cache / local artifacts
+node_modules/
+.next/
+out/
+dist/
+.git/
+.env*
+tsconfig.tsbuildinfo
+*.log
