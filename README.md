@@ -106,6 +106,8 @@ npm run dev      # http://localhost:3000
 npm run build    # Production Next.js build
 ```
 
-### Vercel Deployment Enforcement
-- Connected to GitHub repository `joelwanyama/hub` (`main` branch triggers automatic Vercel deployments).
-- `.vercelignore` excludes `replica/`, `README.md`, and local caches so **only the runtime Next.js app (`src/`, configs) and active `public/` assets are deployed**.
+### Live Deployment & Vercel Enforcement
+- **Live Production URL:** https://hub-chi-dusky.vercel.app
+- **Vercel Project:** `hub` (`prj_bNrVpKsVzxhRKUUVfdppF917cayO` under team `joel-ba91`)
+- **Automated CI/CD:** Pushing to `joelwanyama/hub` `main` triggers `.github/workflows/deploy.yml`, which executes `scripts/deploy-vercel.mjs` using repository secrets (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+- **Strict Runtime Filter:** `.vercelignore` excludes `replica/`, `scripts/`, `.github/`, `README.md`, `*.md`, and caches so **only the runtime Next.js app (`src/`, configs) and active `public/` assets (`183` files total) are uploaded and served on Vercel**.
