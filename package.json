@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
+    "hls.js": "^1.7.4",
     "linkedom": "^0.18.15",
     "motion": "^12.4.7",
     "next": "^16.1.1",

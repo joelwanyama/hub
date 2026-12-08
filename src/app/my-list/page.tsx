@@ -30,7 +30,7 @@ export default function MyListPage() {
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
       <h1 className="text-2xl md:text-3xl font-extrabold text-white mb-2">My List</h1>
       <p className="text-sm text-zinc-400 mb-8">
-        Your saved music, DJ mixes, podcasts, playlists, films, series, anime and sports.
+        Your saved music, DJ mixes, podcasts, playlists, films, series, anime, sports and live TV.
       </p>
 
       {items.length === 0 ? (

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { SaveButton } from "./SaveButton";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
+import { LiveTvPlayer } from "./LiveTvPlayer";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -72,7 +73,8 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
 
   const isTmdbTv = item.id.startsWith("tmdb-tv-");
   const isAnilist = item.id.startsWith("anilist-");
-  const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
+  const isLiveTv = item.id.startsWith("livetv-");
+  const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
   const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
 
   const activeEmbedUrl = isTmdbTv
@@ -128,7 +130,7 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
         {/* Body */}
         {mode === "video" ? (
           <>
-            {isAnilist ? (
+            {isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
                 <p className="text-sm text-zinc-300">Watch episodes with the listed providers. Availability, subtitles and subscription requirements vary by region.</p>
