@@ -6,18 +6,19 @@ import { useParams } from "next/navigation";
 import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
-import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
+import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
   const category = params?.category || "";
   const config = getCategory(category);
+  const { playItem } = useGlobalPlayer();
 
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeItem, setActiveItem] = useState<DiscoverItem | null>(null);
+  const [tunedGenre, setTunedGenre] = useState<string | null>(null);
 
   useEffect(() => {
     if (!config) {
@@ -27,11 +28,29 @@ export default function BrowseCategoryPage() {
     let cancelled = false;
     setLoading(true);
 
+    let activeGenre = "";
+    try {
+      const saved = localStorage.getItem("hub_taste_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.genres) && parsed.genres[0]) {
+          activeGenre = parsed.genres[0];
+          setTunedGenre(activeGenre);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const personalizedQuery = activeGenre
+      ? `${activeGenre} ${config.query}`
+      : config.query;
+
     async function load() {
       try {
         if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts") {
           const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`
+            `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`
           );
           const data = await res.json();
           if (!cancelled) {
@@ -93,9 +112,16 @@ export default function BrowseCategoryPage() {
 
   return (
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
-      <div className="mb-6">
-        <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
-        <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
+          <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
+        </div>
+        {tunedGenre && (
+          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200">
+            Tuned to: {tunedGenre}
+          </span>
+        )}
       </div>
 
       {loading ? (
@@ -118,7 +144,7 @@ export default function BrowseCategoryPage() {
                     type="button"
                     onClick={() => {
                       if (item.trailerEmbedUrl) {
-                        setActiveItem({
+                        playItem({
                           id: item.id,
                           kind: "video",
                           format: "video",
@@ -172,7 +198,7 @@ export default function BrowseCategoryPage() {
                   <button
                     key={`${item.kind}-${item.id}`}
                     type="button"
-                    onClick={() => setActiveItem(item)}
+                    onClick={() => playItem(item, discoverItems)}
                     className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
                   >
                     <div className="relative aspect-video w-full bg-black">
@@ -203,7 +229,6 @@ export default function BrowseCategoryPage() {
       )}
 
       <BannerAdSlot slotId={`hub-browse-${config.slug}`} variant="leaderboard" />
-      <DiscoverPlayerModal item={activeItem} onClose={() => setActiveItem(null)} />
     </div>
   );
 }
