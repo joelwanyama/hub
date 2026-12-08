@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { CATALOG, DEFAULT_PROFILES, getTitleById, getTitlesForProfile } from "./catalog";
+import { CATALOG, getTitleById, getTitlesForProfile } from "./catalog";
 import {
   CatalogTitle,
   HubPersistedState,
@@ -14,88 +14,13 @@ import {
 const STORAGE_KEY = "hub.streaming.state.v1";
 
 function createSeedState(): HubPersistedState {
-  return {
-    activeProfileId: "prof-joel",
-    profiles: DEFAULT_PROFILES,
-    perProfile: {
-      "prof-joel": {
-        continueWatching: {
-          "orbital-sector-09": {
-            titleId: "orbital-sector-09",
-            episodeId: "orbital-sector-09-s1e2",
-            positionSec: 12,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 15,
-          },
-          "rain-district": {
-            titleId: "rain-district",
-            episodeId: "rain-district-s1e1",
-            positionSec: 19,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 60 * 3,
-          },
-          "apex-ridge": {
-            titleId: "apex-ridge",
-            episodeId: "apex-ridge-s1e1",
-            positionSec: 7,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 60 * 12,
-          },
-          "eclipse-pavilion": {
-            titleId: "eclipse-pavilion",
-            positionSec: 22,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 60 * 24,
-          },
-        },
-        myList: ["orbital-sector-09", "eclipse-pavilion", "after-hours-kaze", "rail-nine"],
-        ratings: {
-          "orbital-sector-09": "double_up",
-          "rain-district": "up",
-        },
-      },
-      "prof-maya": {
-        continueWatching: {
-          "abyssal-horizon": {
-            titleId: "abyssal-horizon",
-            episodeId: "abyssal-horizon-s1e1",
-            positionSec: 15,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 40,
-          },
-          "after-hours-kaze": {
-            titleId: "after-hours-kaze",
-            positionSec: 11,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 180,
-          },
-        },
-        myList: ["abyssal-horizon", "after-the-rain-rift", "velvet-room-live"],
-        ratings: {
-          "after-hours-kaze": "double_up",
-        },
-      },
-      "prof-kip": {
-        continueWatching: {
-          "cloudharbor-tales": {
-            titleId: "cloudharbor-tales",
-            episodeId: "cloudharbor-tales-s1e1",
-            positionSec: 14,
-            durationSec: 32,
-            updatedAt: Date.now() - 1000 * 60 * 30,
-          },
-        },
-        myList: ["cloudharbor-tales", "lantern-cove", "after-the-rain-rift"],
-        ratings: {
-          "cloudharbor-tales": "double_up",
-        },
-      },
-    },
-  };
+  const kids: ViewerProfile = {id:"prof-kids",name:"Kids",avatarBg:"#f59e0b",avatarColor:"#0b0b0f",avatarSymbol:"K",isKids:true,autoplayNext:false,autoplayPreviews:false};
+  return {activeProfileId:kids.id,profiles:[kids],perProfile:{[kids.id]:{continueWatching:{},myList:[],ratings:{}}}};
 }
 
 interface HubContextValue {
   hydrated: boolean;
+  needsSetup: boolean;
   profiles: ViewerProfile[];
   activeProfile: ViewerProfile;
   activeState: ProfileState;
@@ -121,6 +46,7 @@ const HubContext = createContext<HubContextValue | null>(null);
 export function HubProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<HubPersistedState>(createSeedState);
   const [hydrated, setHydrated] = useState(false);
+  const [needsSetup,setNeedsSetup]=useState(true);
   const [detailModalTitleId, setDetailModalTitleId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,7 +55,13 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as HubPersistedState;
         if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+          if (!parsed.profiles.some(p=>p.id==='prof-kids')) {
+            const seed=createSeedState();
+            parsed.profiles=[...parsed.profiles,...seed.profiles];
+            parsed.perProfile={...parsed.perProfile,...seed.perProfile};
+          }
           setState(parsed);
+          setNeedsSetup(!parsed.profiles.some(p=>!p.isKids));
         }
       }
     } catch {
@@ -189,6 +121,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const addProfile = useCallback((input: { name: string; isKids: boolean; avatarBg: string }) => {
     const cleanName = input.name.trim().slice(0, 24) || "Viewer";
     const id = `prof-${Date.now().toString(36)}`;
+    setNeedsSetup(false);
     const newProf: ViewerProfile = {
       id,
       name: cleanName,
@@ -218,6 +151,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
           ? {
               ...p,
               ...patch,
+              ...(p.id==='prof-kids'?{name:'Kids',isKids:true}:{}),
               avatarSymbol: patch.name ? patch.name.trim().charAt(0).toUpperCase() || p.avatarSymbol : p.avatarSymbol,
             }
           : p
@@ -227,7 +161,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProfile = useCallback((profileId: string) => {
     setState((prev) => {
-      if (prev.profiles.length <= 1) return prev;
+      if (prev.profiles.length <= 1 || profileId==='prof-kids'  || prev.profiles.filter(p=>!p.isKids).length<=1) return prev;
       const nextProfiles = prev.profiles.filter((p) => p.id !== profileId);
       const nextActive =
         prev.activeProfileId === profileId ? nextProfiles[0].id : prev.activeProfileId;
@@ -334,6 +268,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<HubContextValue>(
     () => ({
       hydrated,
+      needsSetup,
       profiles: state.profiles,
       activeProfile,
       activeState,
@@ -355,6 +290,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       hydrated,
+      needsSetup,
       state.profiles,
       activeProfile,
       activeState,

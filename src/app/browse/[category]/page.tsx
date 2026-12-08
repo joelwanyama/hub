@@ -6,7 +6,10 @@ import { useParams } from "next/navigation";
 import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
+import {useHub} from "@/lib/store";
+import {readTaste} from "@/lib/taste";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+import {SourceControls,useSources} from "@/components/SourceControls";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
@@ -26,6 +29,7 @@ export default function BrowseCategoryPage() {
   const category = params?.category || "";
   const config = getCategory(category);
   const { playItem } = useGlobalPlayer();
+  const {activeProfile}=useHub();
 
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
@@ -36,8 +40,8 @@ export default function BrowseCategoryPage() {
   const [tasteVersion, setTasteVersion] = useState(0);
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
-  const [view,setView]=useState<"browse"|"youtube">("browse");
-  useEffect(()=>{setView("browse");setCustomFilter("")},[category]);
+  const {enabled,toggle,ready}=useSources(`browse-${category}`);
+  useEffect(()=>{setCustomFilter("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
@@ -50,9 +54,10 @@ export default function BrowseCategoryPage() {
 
     let activeGenre = "";
     try {
-      const saved = localStorage.getItem("hub_taste_v1");
+      const saved = readTaste(activeProfile.id);
+      setTunedGenre(null);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = saved;
         if (Array.isArray(parsed.genres) && parsed.genres[0]) {
           activeGenre = parsed.genres[0];
           setTunedGenre(activeGenre);
@@ -65,7 +70,7 @@ export default function BrowseCategoryPage() {
     const personalizedQuery = debouncedFilter.trim()
       ? `${debouncedFilter.trim()} ${config.query}`
       : useMyVibe && activeGenre && ["music","mixes","podcasts","playlists"].includes(category)
-      ? `${activeGenre} ${config.query}`
+      ? `${activeGenre} ${readTaste(activeProfile.id)?.artists?.slice(0,2).join(" ") || ""} ${config.query}`
       : config.query;
 
     async function load() {
@@ -118,7 +123,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id]);
 
   if (!config) {
     return (
@@ -158,6 +163,7 @@ export default function BrowseCategoryPage() {
               {useMyVibe ? `Tuned: ${tunedGenre} ✓` : `Use My Vibe (${tunedGenre})`}
             </button>
           )}
+          {["music","mixes","podcasts","playlists"].includes(category) && <button onClick={()=>window.dispatchEvent(new Event("hub:edit-taste"))} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300">Edit music taste</button>}
           <input
             type="text"
             value={customFilter}
@@ -168,8 +174,9 @@ export default function BrowseCategoryPage() {
         </div>
       </div>
 
-      <div className="mb-5 flex gap-2" role="group" aria-label="Content source"><button onClick={()=>setView("browse")} aria-pressed={view==="browse"} className={`rounded-full px-4 py-2 text-sm font-bold ${view==="browse"?"bg-white text-black":"bg-zinc-800"}`}>Browse</button><button onClick={()=>setView("youtube")} aria-pressed={view==="youtube"} className={`rounded-full px-4 py-2 text-sm font-bold ${view==="youtube"?"bg-white text-black":"bg-zinc-800"}`}>YouTube</button></div>
-      {view==="youtube" ? <YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/> : <>
+      <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
+      {ready&&enabled.youtube&&<YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/>}
+      {ready&&enabled.featured&&<>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
         <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">

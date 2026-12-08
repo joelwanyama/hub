@@ -290,6 +290,7 @@ export default function ProfilesPage() {
                 required
                 maxLength={24}
                 value={draftName}
+                disabled={editing.id === "prof-kids"}
                 onChange={(e) => setDraftName(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-md bg-[#1d1e26] border border-[#686c82] text-sm text-[#f4f4f7] focus:outline-none focus:border-[#f4f4f7]"
               />
@@ -327,6 +328,7 @@ export default function ProfilesPage() {
                 <input
                   type="checkbox"
                   checked={draftKids}
+                  disabled={editing.id === "prof-kids"}
                   onChange={(e) => setDraftKids(e.target.checked)}
                   className="w-4 h-4 accent-[#c81824]"
                 />
@@ -359,12 +361,15 @@ export default function ProfilesPage() {
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-[#2a2b36]">
-              {profiles.length > 1 ? (
+              {editing.id !== "prof-kids" && (editing.isKids || profiles.filter(p=>!p.isKids).length>1) ? (
                 <button
                   type="button"
                   onClick={() => {
-                    deleteProfile(editing.id);
-                    setEditing(null);
+                    if (window.confirm(`Delete ${editing.name}? Their local profile history and preferences will be removed.`)) {
+                      const id=editing.id;
+                      try { for (const key of Object.keys(localStorage)) if ([`hub_history_v1_${id}`,`hub_discover_mylist_v1_${id}`,`hub_taste_v1_${id}`,`hub_music_asked_v1_${id}`].includes(key) || key.startsWith(`hub_sources_${id}_`)) localStorage.removeItem(key); } catch {}
+                      deleteProfile(id); setEditing(null);
+                    }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold text-[#ef4444] hover:bg-[#1d1e26]"
                 >

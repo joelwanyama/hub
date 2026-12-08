@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export interface UserTaste {
   genres: string[];
@@ -53,6 +53,8 @@ export function SpotifyTasteModal({
   const [genres, setGenres] = useState<string[]>(initialTaste?.genres ?? []);
   const [artists, setArtists] = useState<string[]>(initialTaste?.artists ?? []);
   const [customVibe, setCustomVibe] = useState(initialTaste?.customVibe ?? "");
+
+  useEffect(() => { if (open) { setStep(1); setGenres(initialTaste?.genres ?? []); setArtists(initialTaste?.artists ?? []); setCustomVibe(initialTaste?.customVibe ?? ""); } }, [open]); // reset on each opening, without resetting edits while open
 
   const handleConnectYouTube = () => {
     window.location.assign("/api/youtube/auth");

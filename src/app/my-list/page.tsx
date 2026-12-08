@@ -4,17 +4,19 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { MY_LIST_CHANGED_EVENT, getSavedList, toggleSavedList } from "@/lib/myList";
+import { useHub } from "@/lib/store";
 import { categoryOf } from "@/lib/history";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
 export default function MyListPage() {
   const { playItem } = useGlobalPlayer();
+  const {activeProfile}=useHub();
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [search,setSearch]=useState("");const [group,setGroup]=useState("All");
   const visible=items.filter(i=>(group==='All'||categoryOf(i)===group)&&`${i.title} ${i.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
-    const refresh = () => setItems(getSavedList());
+    const refresh = () => setItems(getSavedList(activeProfile.id));
     refresh();
     window.addEventListener(MY_LIST_CHANGED_EVENT, refresh);
     window.addEventListener("focus", refresh);
@@ -22,11 +24,11 @@ export default function MyListPage() {
       window.removeEventListener(MY_LIST_CHANGED_EVENT, refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [activeProfile.id]);
 
   const handleRemove = (item: DiscoverItem) => {
-    toggleSavedList(item);
-    setItems(getSavedList());
+    toggleSavedList(item,activeProfile.id);
+    setItems(getSavedList(activeProfile.id));
   };
 
   return (

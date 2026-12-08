@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
+import { useHub } from "@/lib/store";
 import {
   MY_LIST_CHANGED_EVENT,
   isInSavedList,
@@ -20,23 +21,24 @@ interface SaveButtonProps {
  * Stays in sync across every card, the player modal, and /my-list.
  */
 export function SaveButton({ item, variant = "icon", className = "" }: SaveButtonProps) {
+  const {activeProfile}=useHub();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setSaved(isInSavedList(item.id));
-    const sync = () => setSaved(isInSavedList(item.id));
+    setSaved(isInSavedList(item.id,activeProfile.id));
+    const sync = () => setSaved(isInSavedList(item.id,activeProfile.id));
     window.addEventListener(MY_LIST_CHANGED_EVENT, sync);
     window.addEventListener("focus", sync);
     return () => {
       window.removeEventListener(MY_LIST_CHANGED_EVENT, sync);
       window.removeEventListener("focus", sync);
     };
-  }, [item.id]);
+  }, [item.id,activeProfile.id]);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    setSaved(toggleSavedList(item));
+    setSaved(toggleSavedList(item,activeProfile.id));
   };
 
   if (variant === "pill") {

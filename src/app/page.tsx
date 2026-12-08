@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { HomeCategories } from "@/components/HomeCategories";
 import { useHub } from "@/lib/store";
+import {readTaste,writeTaste} from "@/lib/taste";
 import { historyFor } from "@/lib/history";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
@@ -21,7 +22,7 @@ const INLINE_GENRES = [
   "Gospel",
 ];
 
-const TASTE_STORAGE_KEY = "hub_taste_v1";
+
 
 interface FeedRow {
   title: string;
@@ -126,9 +127,9 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(TASTE_STORAGE_KEY);
+      const saved = activeProfile.isKids ? null : readTaste(activeProfile.id);
       if (saved) {
-        const parsed = JSON.parse(saved) as UserTaste;
+        const parsed = saved;
         setTaste(parsed);
         loadFeed(parsed);
         return;
@@ -144,14 +145,13 @@ export default function HomePage() {
     loadFeed(defaultTaste);
   }, [loadFeed]);
 
-  useEffect(()=>{const refresh=()=>{try{const saved=localStorage.getItem(TASTE_STORAGE_KEY);if(saved){const t=JSON.parse(saved) as UserTaste;setTaste(t);loadFeed(t)}}catch{}};window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[loadFeed]);
+  useEffect(()=>{const refresh=()=>{try{const saved=activeProfile.isKids?null:readTaste(activeProfile.id);if(saved){const t=saved;setTaste(t);loadFeed(t)}}catch{}};window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[loadFeed,activeProfile.id,activeProfile.isKids]);
 
   const handleSaveTaste = (newTaste: UserTaste) => {
     setTaste(newTaste);
     setShowOnboarding(false);
     try {
-      localStorage.setItem(TASTE_STORAGE_KEY, JSON.stringify(newTaste));
-      window.dispatchEvent(new Event("hub:taste-changed"));
+      writeTaste(activeProfile.id,newTaste);
     } catch {
       // ignore
     }

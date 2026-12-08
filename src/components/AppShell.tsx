@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { HubProvider, useHub } from "@/lib/store";
 import { GlobalPlayerProvider } from "./GlobalPlayerContext";
+import { ProfileSetup } from "./ProfileSetup";
 import { SectionNav } from "./SectionNav";
 import { MusicOnboarding } from "./MusicOnboarding";
 import { MiniPlayerBar } from "./MiniPlayerBar";
@@ -14,10 +15,12 @@ import { PwaProvider } from "./PwaProvider";
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { activeProfile } = useHub();
+  const { activeProfile, hydrated, needsSetup } = useHub();
   const restricted = activeProfile.isKids && !["/", "/profiles", "/kids"].includes(pathname);
   const hideChrome = pathname.startsWith("/watch") || pathname.startsWith("/profiles");
 
+  if (!hydrated) return <div className="min-h-screen bg-[#0b0b0f]" />;
+  if (needsSetup) return <ProfileSetup />;
   return (
     <div className="min-h-[100dvh] bg-[#0b0b0f] text-[#f4f4f7] flex flex-col">
       {!hideChrome && (
@@ -33,10 +36,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <p>Clean-room streaming presentation and HTML5 theater player built on Hub.</p>
           </div>
           <div className="flex flex-wrap gap-5">
-            <span>Audio & Subtitles</span>
-            <span>Accessibility</span>
-            <span>Keyboard Shortcuts (?)</span>
-            <span>4K Spatial Playback</span>
+            <span>Playback and availability vary by source</span>
           </div>
         </footer>
       )}
