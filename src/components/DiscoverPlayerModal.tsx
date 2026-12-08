@@ -61,6 +61,19 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
 
   if (!item) return null;
 
+  if (!item) return null;
+
+  const isTmdbTv = item.id.startsWith("tmdb-tv-");
+  const isAnilist = item.id.startsWith("anilist-");
+  const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
+  const anilistId = isAnilist ? item.id.replace("anilist-", "") : "";
+
+  const activeEmbedUrl = isTmdbTv
+    ? `https://vidsrc.to/embed/tv/${tmdbTvId}/${season}/${episode}`
+    : isAnilist
+    ? `https://vidsrc.cc/v2/embed/anime/ani${anilistId}/${episode}/${animeAudio}`
+    : item.embedUrl;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 md:p-6 backdrop-blur-md"
