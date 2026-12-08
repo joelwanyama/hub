@@ -53,9 +53,7 @@ async function fetchAniListTrending(): Promise<EntertainmentItem[]> {
       posterUrl: cover?.extraLarge || cover?.large || "",
       backdropUrl: (m.bannerImage as string) || cover?.extraLarge || "",
       trailerEmbedUrl:
-        trailer?.site === "youtube" && trailer?.id
-          ? `https://www.youtube.com/embed/${trailer.id}?autoplay=1&rel=0`
-          : null,
+        `https://vidsrc.cc/v2/embed/anime/ani${m.id}/1/sub`,
       year: (m.seasonYear as number) ?? null,
       score: m.averageScore ? `${m.averageScore}%` : null,
     };
@@ -80,7 +78,10 @@ async function fetchTmdb(type: "movie" | "tv"): Promise<EntertainmentItem[]> {
     subtitle: type === "movie" ? "Trending Film" : "Trending Series",
     posterUrl: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
     backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : "",
-    trailerEmbedUrl: null,
+    trailerEmbedUrl:
+      type === "movie"
+        ? `https://vidsrc.to/embed/movie/${item.id}`
+        : `https://vidsrc.to/embed/tv/${item.id}/1/1`,
     year: null,
     score: typeof item.vote_average === "number" ? `${Math.round(item.vote_average * 10)}%` : null,
   }));
