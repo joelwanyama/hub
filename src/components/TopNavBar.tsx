@@ -28,6 +28,9 @@ const NAV_ITEMS = [
   { label: "Sports", href: "/sports" },
   { label: "Live TV", href: "/live-tv" },
   { label: "Kids", href: "/kids" },
+  { label: "STEM", href: "/collections/stem" },
+  { label: "Nat Geo", href: "/collections/natgeo" },
+  { label: "Wrestling", href: "/collections/wrestling" },
   { label: "Films", href: "/browse/films" },
   { label: "New & Popular", href: "/browse/new-popular" },
   { label: "My List", href: "/my-list" },
@@ -151,7 +154,7 @@ export function TopNavBar() {
             </Link>
           </div>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5 lg:gap-6">
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5 lg:gap-6 overflow-x-auto no-scrollbar max-w-[52vw] xl:max-w-[65vw]">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
