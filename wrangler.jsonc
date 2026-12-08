@@ -2,6 +2,8 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "hub-cloudflare",
   "main": ".open-next/worker.js",
+  // Preserve dashboard variables on deploy; sensitive values remain Cloudflare secrets.
+  "keep_vars": true,
   "compatibility_date": "2026-11-28",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
