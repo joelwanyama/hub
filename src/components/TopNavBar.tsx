@@ -135,9 +135,10 @@ export function TopNavBar() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="md:hidden p-1.5 rounded-md text-[#f4f4f7] hover:bg-[#1d1e26]"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden flex flex-col items-center p-1 rounded-md text-[#f4f4f7] hover:bg-[#1d1e26]"
             >
-              {mobileMenuOpen ? <X size={22} weight="bold" /> : <List size={22} weight="bold" />}
+              {mobileMenuOpen ? <X size={22} weight="bold" /> : <><List size={22} weight="bold" /><span className="text-[10px] font-semibold">Menu</span></>}
             </button>
             <Link href="/" aria-label="Hub Home" className="shrink-0">
               <HubMark />
@@ -340,6 +341,7 @@ export function TopNavBar() {
           aria-label="Mobile navigation"
           className="md:hidden border-t border-[#2a2b36] bg-[#0b0b0f] px-4 py-3 flex flex-col gap-1 max-h-[calc(100dvh-4rem)] overflow-y-auto"
         >
+          <p className="px-3 py-2 text-xs text-zinc-400">Choose a section, then swipe its tabs to explore.</p>
           {NAV_ITEMS.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
