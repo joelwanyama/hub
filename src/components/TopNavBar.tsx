@@ -27,6 +27,7 @@ const NAV_ITEMS = [
   { label: "Anime", href: "/browse/anime" },
   { label: "Sports", href: "/sports" },
   { label: "Live TV", href: "/live-tv" },
+  { label: "Kids", href: "/kids" },
   { label: "Films", href: "/browse/films" },
   { label: "New & Popular", href: "/browse/new-popular" },
   { label: "My List", href: "/my-list" },
