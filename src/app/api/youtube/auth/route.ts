@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const profile=req.nextUrl.searchParams.get("profile")||"";
   if(!validProfile(profile)) return NextResponse.redirect(new URL("/youtube-library?youtube_sync=profile_required",req.url));
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return NextResponse.redirect(new URL('/?youtube_sync=missing_config', req.url));
+  if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) return NextResponse.redirect(new URL('/youtube-library?youtube_sync=missing_config', req.url));
   const origin = new URL(req.url).origin;
   const state = randomBytes(32).toString('base64url');
   const params = new URLSearchParams({ client_id: clientId, redirect_uri: `${origin}/api/youtube/callback`, response_type: 'code', scope: 'https://www.googleapis.com/auth/youtube.readonly', state, prompt: 'select_account' });

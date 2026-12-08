@@ -7,7 +7,6 @@ import { HomeCategories } from "@/components/HomeCategories";
 import { useHub } from "@/lib/store";
 import {readTaste,writeTaste} from "@/lib/taste";
 import { historyFor } from "@/lib/history";
-import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
 
@@ -337,9 +336,6 @@ export default function HomePage() {
                 </div>
               </section>
 
-              {idx === 0 && (
-                <BannerAdSlot slotId="hub-home-leaderboard" variant="leaderboard" />
-              )}
             </React.Fragment>
           ))
         )}

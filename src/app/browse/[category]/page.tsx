@@ -11,7 +11,6 @@ import {readTaste} from "@/lib/taste";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import {SourceControls,useSources} from "@/components/SourceControls";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
-import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 const CATEGORY_OPTIONS: Record<string, string[]> = {
   music: ["Trending", "Afrobeats", "Amapiano", "Hip-Hop", "R&B / Soul", "Lo-Fi", "Gospel"],
@@ -319,7 +318,6 @@ export default function BrowseCategoryPage() {
       )}
 
       </>}
-      <BannerAdSlot slotId={`hub-browse-${config.slug}`} variant="leaderboard" />
     </div>
   );
 }
