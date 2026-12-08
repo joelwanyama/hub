@@ -13,13 +13,12 @@ export function MiniPlayerBar() {
 
   return (
     <>
-      {isExpanded && (
-        <DiscoverPlayerModal
-          key={currentItem.id}
-          item={currentItem}
-          onClose={() => setExpanded(false)}
-        />
-      )}
+      <DiscoverPlayerModal
+        key={currentItem.id}
+        item={currentItem}
+        expanded={isExpanded}
+        onClose={() => setExpanded(false)}
+      />
 
       {!isExpanded && (
         <div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/15 bg-[#121216]/95 px-4 py-2.5 backdrop-blur-md shadow-2xl">

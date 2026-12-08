@@ -8,9 +8,10 @@ import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
   onClose: () => void;
+  expanded: boolean;
 }
 
-export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps) {
+export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerModalProps) {
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
@@ -69,10 +70,9 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
 
   if (!item) return null;
 
-  if (!item) return null;
-
   const isTmdbTv = item.id.startsWith("tmdb-tv-");
   const isAnilist = item.id.startsWith("anilist-");
+  const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
   const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
 
   const activeEmbedUrl = isTmdbTv
@@ -82,6 +82,8 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 md:p-6 backdrop-blur-md"
+      style={{ display: expanded ? undefined : "none" }}
+      aria-hidden={!expanded}
       onClick={onClose}
     >
       <div
@@ -105,17 +107,17 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
 
           <div className="flex items-center gap-2 shrink-0">
             <SaveButton item={item} variant="pill" />
-            <button
+            {hasLyrics && <button
               type="button"
               onClick={() => setMode(mode === "video" ? "lyrics" : "video")}
               className="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15"
             >
               {mode === "video" ? "Lyrics & Info" : "Back to Player"}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close player"
+              aria-label="Minimize player"
               className="rounded-md bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
             >
               ✕
