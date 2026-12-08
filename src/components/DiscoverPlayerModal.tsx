@@ -34,6 +34,11 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     setMode("video");
     setLyrics(null);
 
+    setSeason(1); setEpisode(1);
+  }, [item?.id]);
+
+  useEffect(() => {
+    if (!item) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && expanded) onMinimize();
     };
@@ -107,7 +112,10 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+        <div className="relative overflow-hidden border-b border-white/10 bg-zinc-900">
+          {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30" />}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/45" />
+          <div className="relative flex min-h-28 items-end justify-between gap-3 px-4 py-4 md:min-h-36 md:px-7 md:py-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
@@ -115,7 +123,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
               </span>
               <span className="text-xs text-zinc-400">{item.durationLabel}</span>
             </div>
-            <h3 className="mt-1 truncate text-base font-bold text-white">
+            <h3 className="mt-2 line-clamp-2 text-xl font-extrabold tracking-tight text-white md:text-3xl">
               {item.title}
             </h3>
             <p className="truncate text-xs text-zinc-400">{item.creator}</p>
@@ -140,11 +148,13 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             </button>
             <button type="button" onClick={onClose} aria-label="Close player" className="rounded-md bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20">✕</button>
           </div>
+          </div>
         </div>
 
         {/* Body */}
         <div style={{display:mode === "video" ? undefined : "none"}}>
           <>
+            {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live channels control their broadcasts and may include ads." : isYouTube ? "YouTube controls playback and may show ads; Hub cannot remove them." : "Third-party playback may include ads or redirects. Hub does not control them."}</p>}
             {isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
