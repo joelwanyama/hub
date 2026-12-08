@@ -102,17 +102,7 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSaved(toggleSavedList(item))}
-              className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-                saved
-                  ? "border-white bg-white text-black"
-                  : "border-white/15 bg-white/5 text-white hover:bg-white/15"
-              }`}
-            >
-              {saved ? "✓ In My List" : "+ My List"}
-            </button>
+            <SaveButton item={item} variant="pill" />
             <button
               type="button"
               onClick={() => setMode(mode === "video" ? "lyrics" : "video")}

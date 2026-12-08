@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useGlobalPlayer } from "./GlobalPlayerContext";
 import { DiscoverPlayerModal } from "./DiscoverPlayerModal";
+import { SaveButton } from "./SaveButton";
 
 export function MiniPlayerBar() {
   const { currentItem, isExpanded, setExpanded, playNext, closePlayer } =

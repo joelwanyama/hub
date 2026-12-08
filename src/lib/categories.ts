@@ -28,6 +28,13 @@ export const CATEGORIES: Record<string, CategoryConfig> = {
     query: "podcast full episode interview 2026",
     format: "podcast",
   },
+  playlists: {
+    slug: "playlists",
+    title: "YouTube Playlists",
+    description: "Curated YouTube playlists — afrobeats, amapiano, hip-hop, chill, and more.",
+    query: "afrobeats playlist hits 2026",
+    format: "playlist",
+  },
   films: {
     slug: "films",
     title: "Films & Trailers",

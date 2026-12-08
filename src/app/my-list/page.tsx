@@ -11,7 +11,14 @@ export default function MyListPage() {
   const [items, setItems] = useState<DiscoverItem[]>([]);
 
   useEffect(() => {
-    setItems(getSavedList());
+    const refresh = () => setItems(getSavedList());
+    refresh();
+    window.addEventListener(MY_LIST_CHANGED_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener(MY_LIST_CHANGED_EVENT, refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
 
   const handleRemove = (item: DiscoverItem) => {

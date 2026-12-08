@@ -3,6 +3,7 @@
 import type { DiscoverItem } from "@/app/api/discover/route";
 
 const MY_LIST_KEY = "hub_discover_mylist_v1";
+export const MY_LIST_CHANGED_EVENT = "hub:mylist-changed";
 
 export function getSavedList(): DiscoverItem[] {
   if (typeof window === "undefined") return [];
@@ -26,6 +27,9 @@ export function toggleSavedList(item: DiscoverItem): boolean {
     localStorage.setItem(MY_LIST_KEY, JSON.stringify(next));
   } catch {
     // ignore
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(MY_LIST_CHANGED_EVENT));
   }
   return !exists;
 }

@@ -163,6 +163,11 @@ export default function HomePage() {
                   >
                     ▶ Play Now
                   </button>
+                  <SaveButton
+                    item={heroItem}
+                    variant="pill"
+                    className="px-5 py-2.5 text-sm sm:text-base"
+                  />
                   <button
                     type="button"
                     onClick={() => setShowOnboarding(true)}
@@ -249,11 +254,19 @@ export default function HomePage() {
                 <div className="mx-auto max-w-[1600px]">
                   <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto px-4 md:px-10 py-2 scroll-smooth">
                     {row.items.slice(0, 12).map((item) => (
-                      <button
+                      <div
                         key={`${row.title}-${item.id}`}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => playItem(item, row.items)}
-                        className="group relative shrink-0 w-[230px] sm:w-[260px] lg:w-[285px] text-left select-none"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            playItem(item, row.items);
+                          }
+                        }}
+                        aria-label={`Play ${item.title}`}
+                        className="group relative shrink-0 w-[230px] sm:w-[260px] lg:w-[285px] text-left select-none cursor-pointer"
                       >
                         <div className="relative aspect-video w-full rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition duration-200 group-hover:border-[#686c82] group-hover:scale-[1.03]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -267,9 +280,14 @@ export default function HomePage() {
                           <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 border border-[#2a2b36] text-[10px] font-bold uppercase tracking-wider text-[#f4f4f7]">
                             {item.format}
                           </span>
-                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 text-[10px] font-semibold text-zinc-200">
+                          <span className="absolute top-2 right-12 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 text-[10px] font-semibold text-zinc-200">
                             {item.durationLabel}
                           </span>
+                          <SaveButton
+                            item={item}
+                            variant="icon"
+                            className="absolute top-1.5 right-1.5 z-10"
+                          />
                           <div className="absolute inset-x-0 bottom-0 p-2.5">
                             <p className="text-sm font-bold text-[#f4f4f7] truncate">
                               {item.title}
@@ -279,7 +297,7 @@ export default function HomePage() {
                             </p>
                           </div>
                         </div>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 </div>

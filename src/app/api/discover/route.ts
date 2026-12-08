@@ -75,6 +75,80 @@ function readText(node: unknown): string {
   return "";
 }
 
+function lockupContent(node: unknown): string {
+  if (!node || typeof node !== "object") return "";
+  const obj = node as Record<string, unknown>;
+  if (typeof obj.content === "string") return obj.content;
+  if (typeof obj.simpleText === "string") return obj.simpleText;
+  if (Array.isArray(obj.runs)) {
+    return obj.runs
+      .map((r) => (r && typeof r === "object" && typeof (r as Record<string, unknown>).text === "string" ? (r as Record<string, unknown>).text : ""))
+      .join("");
+  }
+  return "";
+}
+
+function findWatchEndpoint(node: unknown): { videoId: string; playlistId: string } {
+  if (!node || typeof node !== "object") return { videoId: "", playlistId: "" };
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findWatchEndpoint(item);
+      if (found.videoId || found.playlistId) return found;
+    }
+    return { videoId: "", playlistId: "" };
+  }
+  const obj = node as Record<string, unknown>;
+  if (obj.watchEndpoint && typeof obj.watchEndpoint === "object") {
+    const w = obj.watchEndpoint as Record<string, unknown>;
+    return {
+      videoId: typeof w.videoId === "string" ? w.videoId : "",
+      playlistId: typeof w.playlistId === "string" ? w.playlistId : "",
+    };
+  }
+  for (const val of Object.values(obj)) {
+    if (val && typeof val === "object") {
+      const found = findWatchEndpoint(val);
+      if (found.videoId || found.playlistId) return found;
+    }
+  }
+  return { videoId: "", playlistId: "" };
+}
+
+function lockupThumbnailUrl(lockup: Record<string, unknown>): string {
+  const contentImage = (lockup.contentImage ?? {}) as Record<string, unknown>;
+  const collection = (contentImage.collectionThumbnailViewModel ?? {}) as Record<string, unknown>;
+  const primary = (collection.primaryThumbnail ?? {}) as Record<string, unknown>;
+  const thumbVm =
+    (primary.thumbnailViewModel as Record<string, unknown> | undefined) ??
+    (contentImage.thumbnailViewModel as Record<string, unknown> | undefined) ??
+    {};
+  const image = (thumbVm.image ?? {}) as Record<string, unknown>;
+  const sources = Array.isArray(image.sources) ? (image.sources as Array<{ url?: string }>) : [];
+  return sources[sources.length - 1]?.url || "";
+}
+
+function lockupBadgeText(lockup: Record<string, unknown>): string {
+  const contentImage = (lockup.contentImage ?? {}) as Record<string, unknown>;
+  const collection = (contentImage.collectionThumbnailViewModel ?? {}) as Record<string, unknown>;
+  const primary = (collection.primaryThumbnail ?? {}) as Record<string, unknown>;
+  const thumbVm =
+    (primary.thumbnailViewModel as Record<string, unknown> | undefined) ??
+    (contentImage.thumbnailViewModel as Record<string, unknown> | undefined) ??
+    {};
+  const overlays = Array.isArray(thumbVm.overlays) ? (thumbVm.overlays as Array<Record<string, unknown>>) : [];
+  for (const overlay of overlays) {
+    const badgeVm = overlay.thumbnailOverlayBadgeViewModel as Record<string, unknown> | undefined;
+    const badges = Array.isArray(badgeVm?.thumbnailBadges)
+      ? (badgeVm!.thumbnailBadges as Array<Record<string, unknown>>)
+      : [];
+    for (const badge of badges) {
+      const badgeModel = badge.thumbnailBadgeViewModel as Record<string, unknown> | undefined;
+      if (typeof badgeModel?.text === "string" && badgeModel.text) return badgeModel.text;
+    }
+  }
+  return "";
+}
+
 function inferFormat(title: string, requestedFormat: DiscoverFormat, isPlaylist: boolean): Exclude<DiscoverFormat, "all"> {
   if (isPlaylist) return "playlist";
   if (requestedFormat !== "all") return requestedFormat;
@@ -122,6 +196,82 @@ function collectItems(
         thumbnailUrl: thumbnailUrl.startsWith("//") ? `https:${thumbnailUrl}` : thumbnailUrl,
         durationLabel,
         viewCount,
+        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`,
+        watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      });
+    }
+  }
+
+  // YouTube's newer search layout returns playlists (and some videos) as
+  // lockupViewModel instead of playlistRenderer/videoRenderer.
+  if (obj.lockupViewModel && typeof obj.lockupViewModel === "object") {
+    const lockup = obj.lockupViewModel as Record<string, unknown>;
+    const contentType = typeof lockup.contentType === "string" ? lockup.contentType : "";
+    const contentId = typeof lockup.contentId === "string" ? lockup.contentId : "";
+    const endpoint = findWatchEndpoint(lockup);
+    const isPlaylistLockup = contentType.includes("PLAYLIST") || Boolean(endpoint.playlistId);
+    const playlistId = isPlaylistLockup ? contentId || endpoint.playlistId : "";
+    const videoId = endpoint.videoId || (!isPlaylistLockup ? contentId : "");
+
+    const metadata = (lockup.metadata ?? {}) as Record<string, unknown>;
+    const lockupMeta = (metadata.lockupMetadataViewModel ?? {}) as Record<string, unknown>;
+    const title = lockupContent(lockupMeta.title) || "Untitled";
+    const metaInner = (lockupMeta.metadata ?? {}) as Record<string, unknown>;
+    const contentMeta = (metaInner.contentMetadataViewModel ?? {}) as Record<string, unknown>;
+    const rows = Array.isArray(contentMeta.metadataRows)
+      ? (contentMeta.metadataRows as Array<Record<string, unknown>>)
+      : [];
+
+    let creator = "Creator";
+    let viewsDuration = "";
+    for (const row of rows) {
+      const parts = Array.isArray(row.metadataParts)
+        ? (row.metadataParts as Array<Record<string, unknown>>)
+        : [];
+      const texts = parts.map((p) => lockupContent(p.text)).filter(Boolean);
+      if (!texts.length) continue;
+      if (creator === "Creator" && texts[0] && texts[0] !== "Playlist") {
+        creator = texts[0];
+      }
+      const joined = texts.join(" · ");
+      if (joined.includes("·")) viewsDuration = joined;
+    }
+
+    const thumbnailUrl = lockupThumbnailUrl(lockup);
+    const badgeText = lockupBadgeText(lockup);
+    const [viewsPart, durationPart] = viewsDuration
+      ? viewsDuration.split("·").map((s) => s.trim())
+      : ["", ""];
+
+    if (playlistId && !seen.has(playlistId)) {
+      seen.add(playlistId);
+      out.push({
+        id: playlistId,
+        kind: "playlist",
+        format: "playlist",
+        title,
+        creator,
+        thumbnailUrl:
+          thumbnailUrl.startsWith("//") ? `https:${thumbnailUrl}` : thumbnailUrl ||
+          "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
+        durationLabel: badgeText || durationPart || "Playlist",
+        viewCount: viewsPart || "Playlist",
+        embedUrl: `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1`,
+        watchUrl: `https://www.youtube.com/playlist?list=${playlistId}`,
+      });
+    } else if (videoId && !seen.has(videoId)) {
+      seen.add(videoId);
+      out.push({
+        id: videoId,
+        kind: "video",
+        format: inferFormat(title, requestedFormat, false),
+        title,
+        creator,
+        thumbnailUrl:
+          thumbnailUrl.startsWith("//") ? `https:${thumbnailUrl}` : thumbnailUrl ||
+          `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        durationLabel: durationPart || badgeText || "Stream",
+        viewCount: viewsPart || "",
         embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`,
         watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
       });

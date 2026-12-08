@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { label: "Music", href: "/browse/music" },
   { label: "DJ Mixes & Radio", href: "/browse/mixes" },
   { label: "Podcasts & Shows", href: "/browse/podcasts" },
+  { label: "Playlists", href: "/browse/playlists" },
   { label: "Series", href: "/browse/series" },
   { label: "Anime", href: "/browse/anime" },
   { label: "Films", href: "/browse/films" },

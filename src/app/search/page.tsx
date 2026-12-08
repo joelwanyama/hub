@@ -90,11 +90,19 @@ function SearchResultsInner() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {items.map((item) => (
-            <button
+            <div
               key={`${item.kind}-${item.id}`}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => playItem(item, items)}
-              className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  playItem(item, items);
+                }
+              }}
+              aria-label={`Play ${item.title}`}
+              className="group relative text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82] cursor-pointer"
             >
               <div className="relative aspect-video w-full bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -110,12 +118,17 @@ function SearchResultsInner() {
                 <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
                   {item.durationLabel}
                 </span>
+                <SaveButton
+                  item={item}
+                  variant="icon"
+                  className="absolute top-1.5 right-1.5 z-10"
+                />
               </div>
               <div className="p-2.5">
                 <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>
                 <p className="truncate text-[11px] text-zinc-400 mt-0.5">{item.creator}</p>
               </div>
-            </button>
+            </div>
           ))}
         </div>
       )}
