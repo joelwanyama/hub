@@ -20,9 +20,6 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
     if (!item) return;
     setMode("video");
     setLyrics(null);
-    setSeason(1);
-    setEpisode(1);
-    setAnimeAudio("sub");
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();

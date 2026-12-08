@@ -15,6 +15,7 @@ export function MiniPlayerBar() {
     <>
       {isExpanded && (
         <DiscoverPlayerModal
+          key={currentItem.id}
           item={currentItem}
           onClose={() => setExpanded(false)}
         />
