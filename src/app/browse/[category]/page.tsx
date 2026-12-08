@@ -7,7 +7,6 @@ import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
-import { SaveButton } from "@/components/SaveButton";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 const CATEGORY_OPTIONS: Record<string, string[]> = {
@@ -233,7 +232,6 @@ export default function BrowseCategoryPage() {
                         loading="lazy"
                         className="h-full w-full object-cover transition group-hover:scale-105"
                       />
-                      <SaveButton item={{ id: item.id, kind: "video", format: "video", title: item.title, creator: item.subtitle, thumbnailUrl: item.backdropUrl || item.posterUrl, durationLabel: item.score || item.kind, viewCount: "", embedUrl: item.trailerEmbedUrl || "", watchUrl: item.trailerEmbedUrl || "" }} className="absolute top-2 left-2 z-10" />
                       {item.score && (
                         <span className="absolute top-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
                           {item.score}
@@ -289,11 +287,6 @@ export default function BrowseCategoryPage() {
                       <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
                         {item.durationLabel}
                       </span>
-                      <SaveButton
-                        item={item}
-                        variant="icon"
-                        className="absolute top-1.5 right-1.5 z-10"
-                      />
                     </div>
                     <div className="p-2.5">
                       <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>

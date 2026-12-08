@@ -4,7 +4,6 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DiscoverFormat, DiscoverItem } from "@/app/api/discover/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
-import { SaveButton } from "@/components/SaveButton";
 
 const SEARCH_FORMATS: { id: DiscoverFormat; label: string }[] = [
   { id: "all", label: "All" },
@@ -119,11 +118,6 @@ function SearchResultsInner() {
                 <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
                   {item.durationLabel}
                 </span>
-                <SaveButton
-                  item={item}
-                  variant="icon"
-                  className="absolute top-1.5 right-1.5 z-10"
-                />
               </div>
               <div className="p-2.5">
                 <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>

@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
-import { SaveButton } from "@/components/SaveButton";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
 
 const INLINE_GENRES = [
@@ -33,8 +32,11 @@ export default function HomePage() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [rows, setRows] = useState<FeedRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [youtubeStatus, setYoutubeStatus] = useState<"disconnected" | "connected" | "unavailable">("disconnected");
+  const requestVersion = useRef(0);
 
   const loadFeed = useCallback(async (t: UserTaste) => {
+    const version = ++requestVersion.current;
     setLoading(true);
     const primaryQuery = [
       t.customVibe,
@@ -47,7 +49,30 @@ export default function HomePage() {
 
     const secondaryGenre = t.genres[0] || "afrobeats";
 
+    type YouTubeEntry = {id?:string; snippet?:{title?:string; channelTitle?:string; thumbnails?:{medium?:{url?:string}; default?:{url?:string}}}; status?:{privacyStatus?:string}};
+    let connected = false;
+    let likes: YouTubeEntry[] = [];
+    let subscriptions: YouTubeEntry[] = [];
+    let playlists: YouTubeEntry[] = [];
+    let libraryFailed = false;
+    try {
+      const response = await fetch("/api/youtube/library", {cache:"no-store"});
+      if (response.ok) {
+        const library = await response.json();
+        connected = !!library.connected;
+        likes = Array.isArray(library.likes?.items) ? library.likes.items : [];
+        subscriptions = Array.isArray(library.subscriptions?.items) ? library.subscriptions.items : [];
+        playlists = Array.isArray(library.playlists?.items) ? library.playlists.items : [];
+        libraryFailed = !!(library.likes?.error && library.subscriptions?.error && library.playlists?.error);
+      } else if (response.status !== 401) libraryFailed = true;
+    } catch { libraryFailed = true; }
+    if (requestVersion.current !== version) return;
+    setYoutubeStatus(libraryFailed ? "unavailable" : connected ? "connected" : "disconnected");
+    const channelNames = [...subscriptions.map(x => x.snippet?.title), ...likes.map(x => x.snippet?.channelTitle)]
+      .filter((name): name is string => typeof name === "string" && !!name.trim())
+      .filter((name, i, all) => all.indexOf(name) === i).slice(0, 2);
     const queries = [
+      ...channelNames.map(name => ({title:`Inspired by ${name} on YouTube`, href:"/youtube-library", q:`${name} ${t.genres[0] || "music"}`, format:"all"})),
       { title: "Made For You", href: "/browse/new-popular", q: primaryQuery, format: "all" },
       { title: "DJ Mixes & Radio", href: "/browse/mixes", q: `${secondaryGenre} dj mix`, format: "mix" },
       { title: "Music Videos", href: "/browse/music", q: `${primaryQuery} official video`, format: "video" },
@@ -57,6 +82,12 @@ export default function HomePage() {
 
     try {
       const seenIds = new Set<string>();
+      const likedItems: DiscoverItem[] = likes.filter(x => typeof x.id === "string" && /^[\w-]{11}$/.test(x.id)).map(x => ({id:x.id!, kind:"video", format:"video", title:x.snippet?.title || "YouTube video", creator:x.snippet?.channelTitle || "YouTube", thumbnailUrl:x.snippet?.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`, durationLabel:"Liked video", viewCount:"", embedUrl:`https://www.youtube.com/embed/${x.id}?autoplay=1&rel=0`, watchUrl:`https://www.youtube.com/watch?v=${x.id}`}));
+      const publicPlaylists: DiscoverItem[] = playlists.filter(x => x.status?.privacyStatus === "public" && typeof x.id === "string" && /^[\w-]+$/.test(x.id)).map(x => ({id:x.id!, kind:"playlist", format:"playlist", title:x.snippet?.title || "YouTube playlist", creator:x.snippet?.channelTitle || "YouTube", thumbnailUrl:x.snippet?.thumbnails?.medium?.url || x.snippet?.thumbnails?.default?.url || "", durationLabel:"Your playlist", viewCount:"", embedUrl:`https://www.youtube.com/embed/videoseries?list=${x.id}&autoplay=1`, watchUrl:`https://www.youtube.com/playlist?list=${x.id}`}));
+      const personalRows: FeedRow[] = [
+        {title:"Your liked YouTube videos", href:"/youtube-library", items:likedItems},
+        {title:"Your public YouTube playlists", href:"/youtube-library", items:publicPlaylists},
+      ].filter(row => row.items.length > 0);
       const results = await Promise.all(
         queries.map(async (entry) => {
           const res = await fetch(
@@ -71,7 +102,7 @@ export default function HomePage() {
           };
         })
       );
-      const deduped = results.map((row) => ({
+      const deduped = [...personalRows, ...results].map((row) => ({
         ...row,
         items: row.items.filter((item) => {
           if (seenIds.has(item.id)) return false;
@@ -79,11 +110,11 @@ export default function HomePage() {
           return true;
         }),
       }));
-      setRows(deduped.filter((r) => r.items.length > 0));
+      if (requestVersion.current === version) setRows(deduped.filter((r) => r.items.length > 0));
     } catch {
-      setRows([]);
+      if (requestVersion.current === version) setRows([]);
     } finally {
-      setLoading(false);
+      if (requestVersion.current === version) setLoading(false);
     }
   }, []);
 
@@ -164,11 +195,6 @@ export default function HomePage() {
                   >
                     ▶ Play Now
                   </button>
-                  <SaveButton
-                    item={heroItem}
-                    variant="pill"
-                    className="px-5 py-2.5 text-sm sm:text-base"
-                  />
                   <button
                     type="button"
                     onClick={() => setShowOnboarding(true)}
@@ -227,6 +253,9 @@ export default function HomePage() {
         </div>
       </div>
 
+      <div className="mx-auto max-w-[1600px] px-4 md:px-10 mb-4 text-xs text-zinc-400">
+        {youtubeStatus === "connected" ? <>Connected to YouTube; available likes and subscriptions personalize this feed. <Link className="underline" href="/youtube-library">Manage connection</Link></> : youtubeStatus === "unavailable" ? <>YouTube library unavailable; showing your selected tastes instead. <Link className="underline" href="/youtube-library">Check connection</Link></> : <>Recommendations use your selected tastes. <Link className="underline" href="/youtube-library">Connect YouTube</Link> to personalize further.</>}
+      </div>
       {/* Carousel Stack */}
       <div className="relative z-20 space-y-8 md:space-y-10">
         {loading && rows.length === 0 ? (
@@ -281,14 +310,9 @@ export default function HomePage() {
                           <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 border border-[#2a2b36] text-[10px] font-bold uppercase tracking-wider text-[#f4f4f7]">
                             {item.format}
                           </span>
-                          <span className="absolute top-2 right-12 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 text-[10px] font-semibold text-zinc-200">
+                          <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0b0b0f]/80 text-[10px] font-semibold text-zinc-200">
                             {item.durationLabel}
                           </span>
-                          <SaveButton
-                            item={item}
-                            variant="icon"
-                            className="absolute top-1.5 right-1.5 z-10"
-                          />
                           <div className="absolute inset-x-0 bottom-0 p-2.5">
                             <p className="text-sm font-bold text-[#f4f4f7] truncate">
                               {item.title}
