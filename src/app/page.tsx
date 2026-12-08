@@ -4,6 +4,8 @@ import React, { useMemo } from "react";
 import { useHub } from "@/lib/store";
 import { HeroBillboard } from "@/components/HeroBillboard";
 import { CarouselRow } from "@/components/CarouselRow";
+import { VibeMatcher } from "@/components/VibeMatcher";
+import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 export default function HomePage() {
   const { accessibleCatalog, activeProfile, activeState } = useHub();
@@ -72,8 +74,12 @@ export default function HomePage() {
     <div className="pb-12">
       {featuredHero && <HeroBillboard title={featuredHero} />}
 
+      <VibeMatcher />
+
+      <BannerAdSlot slotId="hub-home-leaderboard" variant="leaderboard" />
+
       {/* Carousel Stack overlapping cleanly into bottom Hero gradient */}
-      <div className="relative z-20 -mt-12 md:-mt-16 space-y-8 md:space-y-10">
+      <div className="relative z-20 space-y-8 md:space-y-10">
         {continueItems.length > 0 && (
           <CarouselRow
             title={`Continue Watching for ${activeProfile.name}`}
