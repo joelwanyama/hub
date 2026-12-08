@@ -53,21 +53,9 @@ export function SpotifyTasteModal({
   const [genres, setGenres] = useState<string[]>(initialTaste?.genres ?? []);
   const [artists, setArtists] = useState<string[]>(initialTaste?.artists ?? []);
   const [customVibe, setCustomVibe] = useState(initialTaste?.customVibe ?? "");
-  const [ytStatus, setYtStatus] = useState<string | null>(null);
 
-  const handleConnectYouTube = async () => {
-    setYtStatus("Checking YouTube OAuth...");
-    try {
-      const res = await fetch("/api/youtube/auth");
-      if (res.redirected) {
-        window.location.href = res.url;
-        return;
-      }
-      const data = await res.json();
-      setYtStatus(data.message || "YouTube OAuth not configured yet.");
-    } catch {
-      setYtStatus("Could not reach YouTube OAuth endpoint.");
-    }
+  const handleConnectYouTube = () => {
+    window.location.assign("/api/youtube/auth");
   };
 
   if (!open) return null;
@@ -124,7 +112,7 @@ export function SpotifyTasteModal({
             <div>
               <p className="text-xs font-bold text-white">Have a YouTube account?</p>
               <p className="text-[11px] text-zinc-400">
-                Sync your liked music, subscriptions &amp; playlists automatically.
+                Connect to view your playlists, liked videos and subscriptions for this session.
               </p>
             </div>
             <button
@@ -135,11 +123,7 @@ export function SpotifyTasteModal({
               Connect YouTube
             </button>
           </div>
-          {ytStatus && (
-            <p className="mb-4 rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
-              {ytStatus}
-            </p>
-          )}
+
           {step === 1 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {GENRE_OPTIONS.map((g) => {

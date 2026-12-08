@@ -15,7 +15,13 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
   const [loadingLyrics, setLoadingLyrics] = useState(false);
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
-  const [animeAudio, setAnimeAudio] = useState<"sub" | "dub">("sub");
+  const [animeSources, setAnimeSources] = useState<{episodes:{title:string;site:string;url:string}[]; links:{site:string;url:string}[]; trailer:string|null; error?:string}|null>(null);
+  useEffect(() => {
+    if (!item?.id.startsWith("anilist-")) return;
+    let cancelled = false;
+    fetch(`/api/anime?id=${encodeURIComponent(item.id.slice(8))}`).then(r => r.json()).then(data => { if (!cancelled) setAnimeSources(data); }).catch(() => { if (!cancelled) setAnimeSources({episodes:[], links:[], trailer:null, error:"Could not load sources."}); });
+    return () => { cancelled = true; };
+  }, [item?.id]);
 
   useEffect(() => {
     if (!item) return;
@@ -67,12 +73,9 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
   const isTmdbTv = item.id.startsWith("tmdb-tv-");
   const isAnilist = item.id.startsWith("anilist-");
   const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
-  const anilistId = isAnilist ? item.id.replace("anilist-", "") : "";
 
   const activeEmbedUrl = isTmdbTv
     ? `https://vidsrc.to/embed/tv/${tmdbTvId}/${season}/${episode}`
-    : isAnilist
-    ? `https://vidsrc.cc/v2/embed/anime/ani${anilistId}/${episode}/${animeAudio}`
     : item.embedUrl;
 
   return (
@@ -122,7 +125,18 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
         {/* Body */}
         {mode === "video" ? (
           <>
-            <div className="aspect-video w-full bg-black">
+            {isAnilist ? (
+              <div className="max-h-[55vh] overflow-y-auto p-5">
+                <p className="text-sm text-zinc-300">Watch episodes with the listed providers. Availability, subtitles and subscription requirements vary by region.</p>
+                {!animeSources ? <p className="mt-4 text-sm text-zinc-400">Loading sources…</p> : <>
+                  {animeSources.error && <p className="mt-4 text-sm text-amber-400">{animeSources.error}</p>}
+                  {!!animeSources.links?.length && <div className="mt-4 flex flex-wrap gap-2">{animeSources.links.map((link, i) => <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-3 py-2 text-sm">Watch on {link.site} ↗</a>)}</div>}
+                  {!!animeSources.episodes?.length && <div className="mt-5"><h4 className="font-bold">Available episode links</h4><div className="mt-2 grid gap-2">{animeSources.episodes.map((ep,i) => <a key={i} href={ep.url} target="_blank" rel="noopener noreferrer" className="rounded bg-zinc-900 px-3 py-2 text-sm hover:bg-zinc-800">{ep.title} · {ep.site} ↗</a>)}</div></div>}
+                  {!animeSources.links?.length && !animeSources.episodes?.length && <p className="mt-4 text-sm text-zinc-400">No episode provider links were supplied by AniList for this title.</p>}
+                  {animeSources.trailer && <a href={animeSources.trailer} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm underline">Watch trailer on YouTube ↗</a>}
+                </>}
+              </div>
+            ) : <div className="aspect-video w-full bg-black">
               <iframe
                 src={activeEmbedUrl}
                 title={item.title}
@@ -130,9 +144,9 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
                 allowFullScreen
                 className="h-full w-full border-0"
               />
-            </div>
+            </div>}
 
-            {(isTmdbTv || isAnilist) && (
+            {isTmdbTv && (
               <div className="border-t border-white/10 bg-zinc-900/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {isTmdbTv && (
@@ -174,24 +188,7 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
                   </div>
                 </div>
 
-                {isAnilist && (
-                  <div className="flex items-center gap-1.5">
-                    {(["sub", "dub"] as const).map((lang) => (
-                      <button
-                        key={lang}
-                        type="button"
-                        onClick={() => setAnimeAudio(lang)}
-                        className={`rounded px-2.5 py-1 text-xs font-bold uppercase ${
-                          animeAudio === lang
-                            ? "bg-white text-black"
-                            : "bg-white/10 text-zinc-300"
-                        }`}
-                      >
-                        {lang}
-                      </button>
-                    ))}
-                  </div>
-                )}
+
               </div>
             )}
           </>

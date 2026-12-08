@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { label: "Films", href: "/browse/films" },
   { label: "New & Popular", href: "/browse/new-popular" },
   { label: "My List", href: "/my-list" },
+  { label: "YouTube Library", href: "/youtube-library" },
 ];
 
 const NOTIFICATIONS = [
