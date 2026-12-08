@@ -38,7 +38,7 @@ export default function SportsPage() {
  const liveCount=matches.filter(x=>x.group==='live').length;
  const upcomingCount=matches.filter(x=>x.group==='upcoming').length;
  const saved:DiscoverItem|null=selected?{id:`sports-${selected.id}`,kind:'video',format:'video',title:`${selected.home} vs ${selected.away}`,creator:selected.league,thumbnailUrl:'',durationLabel:selected.status,viewCount:'',embedUrl:selected.url,watchUrl:selected.url}:null;
- return <main className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-24 pb-16 mx-auto max-w-[1600px]">
+ return <main className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-32 pb-16 mx-auto max-w-[1600px]">
   <div className="mb-8"><p className="text-xs font-bold text-red-400 uppercase tracking-[.2em]">Hub Sports · Football</p><h1 className="mt-2 text-3xl md:text-4xl font-extrabold">Your match centre</h1><p className="mt-3 text-sm text-zinc-400 max-w-2xl">Browse live scores and upcoming fixtures, grouped by competition. Audience ranking and reliable match-to-channel schedules are not available yet.</p></div>
   <div className="rounded-xl border border-white/10 bg-[#15151c] p-4 md:p-5">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Match status">

@@ -20,22 +20,12 @@ import { HubMark } from "./HubMark";
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
   { label: "Music", href: "/browse/music" },
-  { label: "DJ Mixes & Radio", href: "/browse/mixes" },
-  { label: "Podcasts & Shows", href: "/browse/podcasts" },
-  { label: "Playlists", href: "/browse/playlists" },
-  { label: "Series", href: "/browse/series" },
-  { label: "Anime", href: "/browse/anime" },
+  { label: "Films & Series", href: "/browse/films" },
   { label: "Sports", href: "/sports" },
   { label: "Live TV", href: "/live-tv" },
+  { label: "Explore", href: "/collections/stem" },
   { label: "Kids", href: "/kids" },
-  { label: "STEM", href: "/collections/stem" },
-  { label: "Nat Geo", href: "/collections/natgeo" },
-  { label: "Wrestling", href: "/collections/wrestling" },
-  { label: "Films", href: "/browse/films" },
-  { label: "New & Popular", href: "/browse/new-popular" },
   { label: "My List", href: "/my-list" },
-  { label: "Install Hub", href: "/install" },
-  { label: "YouTube Library", href: "/youtube-library" },
 ];
 
 export function TopNavBar() {
@@ -348,7 +338,7 @@ export function TopNavBar() {
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-[#2a2b36] bg-[#0b0b0f] px-4 py-3 flex flex-col gap-1"
+          className="md:hidden border-t border-[#2a2b36] bg-[#0b0b0f] px-4 py-3 flex flex-col gap-1 max-h-[calc(100dvh-4rem)] overflow-y-auto"
         >
           {NAV_ITEMS.map((item) => {
             const active =

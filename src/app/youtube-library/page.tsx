@@ -15,7 +15,7 @@ export default function YouTubeLibrary() {
     {title:'Liked videos', section:library.likes, url:(x:Entry)=>`https://www.youtube.com/watch?v=${encodeURIComponent(x.id)}`},
     {title:'Subscriptions', section:library.subscriptions, url:(x:Entry)=>`https://www.youtube.com/channel/${encodeURIComponent(x.snippet?.resourceId?.channelId || '')}`},
   ] : [];
-  return <main className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 max-w-[1400px] mx-auto text-white">
+  return <main className="min-h-screen bg-[#0b0b0f] pt-32 pb-16 px-4 md:px-10 max-w-[1400px] mx-auto text-white">
     <h1 className="text-3xl font-bold">Your YouTube library</h1>
     <p className="text-zinc-400 mt-2 text-sm">View up to 25 playlists, liked videos and subscriptions. Items open on YouTube; access expires after about an hour.</p>
     {failed ? <p className="mt-6">Could not load your library. Please try again.</p> : !library ? <p className="mt-6">Loading…</p> : !library.connected ? <div className="mt-6"><p>{library.error || 'Not connected to YouTube.'}</p><a className="inline-block mt-4 rounded bg-red-600 px-4 py-2 font-bold" href="/api/youtube/auth">Connect YouTube</a></div> : <>

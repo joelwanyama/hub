@@ -32,6 +32,8 @@ export default function BrowseCategoryPage() {
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
+  const [tasteVersion, setTasteVersion] = useState(0);
+  useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
     if (!config) {
@@ -111,7 +113,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config, useMyVibe, customFilter]);
+  }, [config, useMyVibe, customFilter, tasteVersion]);
 
   if (!config) {
     return (
@@ -131,7 +133,7 @@ export default function BrowseCategoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
+    <div className="min-h-screen bg-[#0b0b0f] pt-32 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>

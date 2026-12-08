@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { HomeCategories } from "@/components/HomeCategories";
+import { useHub } from "@/lib/store";
+import { historyFor } from "@/lib/history";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
@@ -29,6 +31,7 @@ interface FeedRow {
 
 export default function HomePage() {
   const { playItem } = useGlobalPlayer();
+  const { activeProfile } = useHub();
   const [taste, setTaste] = useState<UserTaste | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [rows, setRows] = useState<FeedRow[]>([]);
@@ -39,8 +42,10 @@ export default function HomePage() {
   const loadFeed = useCallback(async (t: UserTaste) => {
     const version = ++requestVersion.current;
     setLoading(true);
+    const recentCreators = historyFor(activeProfile.id).filter(i => !/^(tmdb-|anilist-|sports-|livetv-|stem-|natgeo-|wrestling-|kids-)/.test(i.id)).map(i=>i.creator).filter(c=>c && c.length<70 && !/youtube/i.test(c));
     const primaryQuery = [
       t.customVibe,
+      recentCreators[0] || "",
       t.artists.slice(0, 2).join(" "),
       t.genres.slice(0, 2).join(" "),
     ]
@@ -117,7 +122,7 @@ export default function HomePage() {
     } finally {
       if (requestVersion.current === version) setLoading(false);
     }
-  }, []);
+  }, [activeProfile.id]);
 
   useEffect(() => {
     try {
@@ -139,11 +144,14 @@ export default function HomePage() {
     loadFeed(defaultTaste);
   }, [loadFeed]);
 
+  useEffect(()=>{const refresh=()=>{try{const saved=localStorage.getItem(TASTE_STORAGE_KEY);if(saved){const t=JSON.parse(saved) as UserTaste;setTaste(t);loadFeed(t)}}catch{}};window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[loadFeed]);
+
   const handleSaveTaste = (newTaste: UserTaste) => {
     setTaste(newTaste);
     setShowOnboarding(false);
     try {
       localStorage.setItem(TASTE_STORAGE_KEY, JSON.stringify(newTaste));
+      window.dispatchEvent(new Event("hub:taste-changed"));
     } catch {
       // ignore
     }
