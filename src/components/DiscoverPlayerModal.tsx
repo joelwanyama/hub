@@ -35,11 +35,11 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     setLyrics(null);
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && expanded) onMinimize();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, onClose]);
+  }, [item, onMinimize, expanded]);
 
   useEffect(() => {
     if (!item || mode !== "lyrics" || lyrics !== null) return;

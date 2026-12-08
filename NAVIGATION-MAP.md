@@ -22,3 +22,9 @@
 
 ## Limitations
 Content sources, private YouTube embeds and live channels can fail independently. Hub profiles are device-local and not a parental lock. Personalization is not a guarantee of new results.
+
+## Live TV and player update
+- Live TV: category chips filter the catalog before display; country, title/category search and alphabetical order are in Channel filters. Each category has its own horizontal row and Show more. Sports channels use the same controls with Sports selected. Listings come from iptv-org and are not guarantees of playback or rights.
+- Player: browser Back or Escape minimizes an expanded global player; Forward can expand it again while that item remains open. The mini-player's Up next displays other items from the shelf or channel group used to start playback, not a claim of personalized recommendations. Close stops the player; opening a different item without a supplied queue clears the old queue.
+- Native live HLS video has volume and on-page video brightness sliders and picture-in-picture when supported. Brightness is a visual filter, not device brightness and does not carry into picture-in-picture. Embedded providers control their own volume, brightness and PiP capabilities. Availability depends on the browser and the stream.
+- Browser history differs on external redirects, direct watch pages, provider-owned embeds and third-party pages; the global-player overlay behavior does not control those. Local dialogs on other pages are not all integrated into browser history.

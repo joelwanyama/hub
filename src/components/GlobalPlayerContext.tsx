@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useHub } from "@/lib/store";
 import { recordHistory } from "@/lib/history";
 import type { DiscoverItem } from "@/app/api/discover/route";
@@ -22,16 +22,26 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
   const [currentItem, setCurrentItem] = useState<DiscoverItem | null>(null);
   const [queue, setQueue] = useState<DiscoverItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
+  const expandedRef=useRef(false);
+  const openRef=useRef(false);
+  const markOpen=useCallback(()=>{
+    if(!expandedRef.current && !history.state?.hubPlayerOverlay){history.pushState({...history.state,hubPlayerOverlay:true},'',location.href)}
+    expandedRef.current=true;openRef.current=true;setIsExpanded(true);
+  },[]);
+  const minimize=useCallback(()=>{
+    if(!expandedRef.current)return;
+    expandedRef.current=false;setIsExpanded(false);
+    if(history.state?.hubPlayerOverlay)history.back();
+  },[]);
+  useEffect(()=>{const onPop=()=>{if(!history.state?.hubPlayerOverlay){expandedRef.current=false;setIsExpanded(false)}else if(openRef.current){expandedRef.current=true;setIsExpanded(true)}};window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop)},[]);
 
   const playItem = useCallback((item: DiscoverItem, queueList?: DiscoverItem[]) => {
     recordHistory(activeProfile.id, item);
     if (item.id.startsWith("sports-")) { window.location.href = "/matches"; return; }
     setCurrentItem(item);
-    if (queueList && queueList.length > 0) {
-      setQueue(queueList);
-    }
-    setIsExpanded(true);
-  }, [activeProfile.id]);
+    setQueue(queueList?.length ? queueList : [item]);
+    markOpen();
+  }, [activeProfile.id,markOpen]);
 
   const playNext = useCallback(() => {
     if (!currentItem || queue.length === 0) return;
@@ -40,10 +50,11 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     if (next) { recordHistory(activeProfile.id, next); setCurrentItem(next); }
   }, [currentItem, queue, activeProfile.id]);
 
-  useEffect(() => { setCurrentItem(null); setIsExpanded(false); setQueue([]); }, [activeProfile.id]);
+  useEffect(() => { if(openRef.current&&history.state?.hubPlayerOverlay)history.back(); openRef.current=false;expandedRef.current=false;setCurrentItem(null);setIsExpanded(false);setQueue([]); }, [activeProfile.id]);
 
   const closePlayer = useCallback(() => {
-    setCurrentItem(null);
+    if(expandedRef.current&&history.state?.hubPlayerOverlay)history.back();
+    expandedRef.current=false;openRef.current=false;setCurrentItem(null);setQueue([]);
     setIsExpanded(false);
   }, []);
 
@@ -55,7 +66,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
         isExpanded,
         playItem,
         playNext,
-        setExpanded: setIsExpanded,
+        setExpanded: (expanded:boolean) => expanded?markOpen():minimize(),
         closePlayer,
       }}
     >
