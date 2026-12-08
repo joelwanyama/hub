@@ -180,7 +180,8 @@ export async function GET(req: NextRequest) {
   const query = `${rawQuery}${formatSuffix[format] ?? ""}`.trim();
 
   try {
-    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+    const spParam = format === "playlist" ? "&sp=EgIQAw%253D%253D" : "";
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${spParam}`;
     const res = await fetch(url, {
       headers: {
         "User-Agent": USER_AGENT,

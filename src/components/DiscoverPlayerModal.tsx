@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
+import { isInSavedList, toggleSavedList } from "@/lib/myList";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -15,11 +16,13 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
   const [animeAudio, setAnimeAudio] = useState<"sub" | "dub">("sub");
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!item) return;
     setMode("video");
     setLyrics(null);
+    setSaved(isInSavedList(item.id));
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -99,6 +102,17 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSaved(toggleSavedList(item))}
+              className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                saved
+                  ? "border-white bg-white text-black"
+                  : "border-white/15 bg-white/5 text-white hover:bg-white/15"
+              }`}
+            >
+              {saved ? "✓ In My List" : "+ My List"}
+            </button>
             <button
               type="button"
               onClick={() => setMode(mode === "video" ? "lyrics" : "video")}
