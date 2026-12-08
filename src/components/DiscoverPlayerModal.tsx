@@ -21,8 +21,10 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const [loadingLyrics, setLoadingLyrics] = useState(false);
   const [season, setSeason] = useState(1);
   const [episode, setEpisode] = useState(1);
+  const [playerAttempt, setPlayerAttempt] = useState(0);
   const [animeSources, setAnimeSources] = useState<{episodes:{title:string;site:string;url:string}[]; links:{site:string;url:string}[]; trailer:string|null; error?:string}|null>(null);
   useEffect(() => {
+    setAnimeSources(null);
     if (!item?.id.startsWith("anilist-")) return;
     let cancelled = false;
     fetch(`/api/anime?id=${encodeURIComponent(item.id.slice(8))}`).then(r => r.json()).then(data => { if (!cancelled) setAnimeSources(data); }).catch(() => { if (!cancelled) setAnimeSources({episodes:[], links:[], trailer:null, error:"Could not load sources."}); });
@@ -34,7 +36,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     setMode("video");
     setLyrics(null);
 
-    setSeason(1); setEpisode(1);
+    setSeason(1); setEpisode(1); setPlayerAttempt(0);
   }, [item?.id]);
 
   useEffect(() => {
@@ -170,6 +172,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
               </div>
             ) : <div className="aspect-video w-full bg-black">
               <iframe
+                key={`${item.id}-${season}-${episode}-${playerAttempt}`}
                 src={activeEmbedUrl}
                 title={item.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -180,7 +183,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             </div>}
 
             {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>{setSeason(n);setEpisode(1)}} onEpisode={setEpisode}/>}
-            {!isAnilist && !isLiveTv && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><span>Subtitles, audio and quality are in the player’s controls when available.</span>{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
+            {!isAnilist && !isLiveTv && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><span>Subtitles, audio and quality are in the player’s controls when available.</span>{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
         {mode === "lyrics" && (
