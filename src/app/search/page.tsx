@@ -1,91 +1,106 @@
 "use client";
 
-import React, { Suspense, useMemo } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { MagnifyingGlass } from "@phosphor-icons/react";
-import { useHub } from "@/lib/store";
-import { getAllGenres, searchCatalog } from "@/lib/catalog";
-import { MediaCard } from "@/components/MediaCard";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { DiscoverItem } from "@/app/api/discover/route";
+import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
 
-function SearchInner() {
-  const router = useRouter();
+function SearchResultsInner() {
   const searchParams = useSearchParams();
-  const { accessibleCatalog } = useHub();
+  const q = searchParams.get("q")?.trim() || "";
+  const [items, setItems] = useState<DiscoverItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [activeItem, setActiveItem] = useState<DiscoverItem | null>(null);
 
-  const query = searchParams.get("q") ?? "";
-  const results = useMemo(
-    () => searchCatalog(query, accessibleCatalog),
-    [query, accessibleCatalog]
-  );
-  const genres = useMemo(() => getAllGenres(accessibleCatalog), [accessibleCatalog]);
+  useEffect(() => {
+    if (!q) {
+      setItems([]);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/discover?q=${encodeURIComponent(q)}&format=all`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) {
+          setItems(Array.isArray(data.items) ? data.items : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [q]);
 
   return (
-    <div className="mx-auto max-w-[1600px] px-4 md:px-10 pt-24 pb-16 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f4f4f7]">
-            {query.trim() ? `Results for "${query}"` : "Explore Hub Catalog"}
-          </h1>
-          <p className="text-sm text-[#a6a9b8] mt-1">
-            {results.length} {results.length === 1 ? "title" : "titles"} available
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
+      <h1 className="text-xl md:text-2xl font-bold text-white mb-6">
+        {q ? `Results for "${q}"` : "Search Music, Podcasts, Mixes & Videos"}
+      </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {genres.slice(0, 6).map((g) => (
+      {loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="aspect-video animate-pulse rounded-md bg-zinc-900" />
+          ))}
+        </div>
+      ) : items.length === 0 && q ? (
+        <p className="text-sm text-zinc-400">
+          No matches found for &ldquo;{q}&rdquo;. Try another artist, song, or vibe.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {items.map((item) => (
             <button
-              key={g}
+              key={`${item.kind}-${item.id}`}
               type="button"
-              onClick={() => router.replace(`/search?q=${encodeURIComponent(g)}`)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                query.toLowerCase() === g.toLowerCase()
-                  ? "bg-[#f4f4f7] text-[#0b0b0f] border-[#f4f4f7]"
-                  : "bg-[#14141a] text-[#a6a9b8] border-[#2a2b36] hover:text-[#f4f4f7] hover:border-[#686c82]"
-              }`}
+              onClick={() => setActiveItem(item)}
+              className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
             >
-              {g}
+              <div className="relative aspect-video w-full bg-black">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.thumbnailUrl}
+                  alt={item.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition group-hover:scale-105"
+                />
+                <span className="absolute top-2 left-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                  {item.format}
+                </span>
+                <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
+                  {item.durationLabel}
+                </span>
+              </div>
+              <div className="p-2.5">
+                <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>
+                <p className="truncate text-[11px] text-zinc-400 mt-0.5">{item.creator}</p>
+              </div>
             </button>
           ))}
         </div>
-      </div>
-
-      {results.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-          {results.map((t) => (
-            <div key={t.id} className="[&>div]:w-full">
-              <MediaCard title={t} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-xl bg-[#14141a] border border-[#2a2b36] p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-[#1d1e26] mx-auto flex items-center justify-center text-[#a6a9b8]">
-            <MagnifyingGlass size={24} weight="bold" />
-          </div>
-          <h2 className="text-lg font-bold text-[#f4f4f7]">
-            No titles matched &ldquo;{query}&rdquo;
-          </h2>
-          <p className="text-sm text-[#a6a9b8] max-w-md mx-auto">
-            Try another genre or keyword such as Sci-Fi, Documentary, Crime, Animation, or
-            4K.
-          </p>
-          <button
-            type="button"
-            onClick={() => router.replace("/search")}
-            className="hub-press px-5 py-2 rounded-md bg-[#f4f4f7] text-[#0b0b0f] text-sm font-bold"
-          >
-            Show All Titles
-          </button>
-        </div>
       )}
+
+      <DiscoverPlayerModal item={activeItem} onClose={() => setActiveItem(null)} />
     </div>
   );
 }
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#0b0b0f]" />}>
-      <SearchInner />
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0b0b0f] pt-24 px-4 md:px-10 text-zinc-400 text-sm">
+          Loading search...
+        </div>
+      }
+    >
+      <SearchResultsInner />
     </Suspense>
   );
 }
