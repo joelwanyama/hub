@@ -1,8 +1,8 @@
-const OFFLINE_CACHE='hub-offline-v3';
+const OFFLINE_CACHE='hub-offline-v4';
 const ASSET_CACHE='hub-assets-v2';
 const PUBLIC_CACHE='hub-public-data-v3';
 const OFFLINE_URL='/offline.html';
-self.addEventListener('install',event=>event.waitUntil(caches.open(OFFLINE_CACHE).then(c=>c.add(OFFLINE_URL)).then(()=>self.skipWaiting())));
+self.addEventListener('install',event=>event.waitUntil((async()=>{const response=await fetch(OFFLINE_URL);if(!response.ok)throw new Error('Offline page unavailable');const clean=new Response(await response.blob(),{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});const cache=await caches.open(OFFLINE_CACHE);await cache.put(OFFLINE_URL,clean);await self.skipWaiting()})()));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hub-')&&![OFFLINE_CACHE,ASSET_CACHE,PUBLIC_CACHE].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 async function trim(cache,max){const keys=await cache.keys();await Promise.all(keys.slice(0,Math.max(0,keys.length-max)).map(k=>cache.delete(k)))}
 self.addEventListener('fetch',event=>{
