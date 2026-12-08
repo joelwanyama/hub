@@ -19,6 +19,8 @@ export default function BrowseCategoryPage() {
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
+  const [useMyVibe, setUseMyVibe] = useState(true);
+  const [customFilter, setCustomFilter] = useState("");
 
   useEffect(() => {
     if (!config) {
@@ -42,7 +44,9 @@ export default function BrowseCategoryPage() {
       // ignore
     }
 
-    const personalizedQuery = activeGenre
+    const personalizedQuery = customFilter.trim()
+      ? `${customFilter.trim()} ${config.query}`
+      : useMyVibe && activeGenre
       ? `${activeGenre} ${config.query}`
       : config.query;
 
@@ -57,23 +61,28 @@ export default function BrowseCategoryPage() {
             setEntertainmentItems([]);
             setDiscoverItems(Array.isArray(data.items) ? data.items : []);
           }
-        } else if (config!.slug === "series" || config!.slug === "new-popular") {
-          const [animeRes, tvRes, ytRes] = await Promise.all([
+        } else if (config!.slug === "anime") {
+          const [animeRes, ytRes] = await Promise.all([
             fetch("/api/entertainment?category=anime").then((r) => r.json()),
-            fetch("/api/entertainment?category=series").then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`).then((r) => r.json()),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
-            setEntertainmentItems([
-              ...(Array.isArray(tvRes.items) ? tvRes.items : []),
-              ...(Array.isArray(animeRes.items) ? animeRes.items : []),
-            ]);
+            setEntertainmentItems(Array.isArray(animeRes.items) ? animeRes.items : []);
+            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
+          }
+        } else if (config!.slug === "series" || config!.slug === "new-popular") {
+          const [tvRes, ytRes] = await Promise.all([
+            fetch("/api/entertainment?category=series").then((r) => r.json()),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
+          ]);
+          if (!cancelled) {
+            setEntertainmentItems(Array.isArray(tvRes.items) ? tvRes.items : []);
             setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
           }
         } else if (config!.slug === "films") {
           const [filmRes, ytRes] = await Promise.all([
             fetch("/api/entertainment?category=films").then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`).then((r) => r.json()),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(filmRes.items) ? filmRes.items : []);
@@ -91,7 +100,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config]);
+  }, [config, useMyVibe, customFilter]);
 
   if (!config) {
     return (
@@ -117,11 +126,28 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        {tunedGenre && (
-          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200">
-            Tuned to: {tunedGenre}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tunedGenre && (
+            <button
+              type="button"
+              onClick={() => setUseMyVibe((v) => !v)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                useMyVibe
+                  ? "bg-white text-black"
+                  : "border border-white/15 bg-white/5 text-zinc-300 hover:bg-white/15"
+              }`}
+            >
+              {useMyVibe ? `Tuned: ${tunedGenre} ✓` : `Use My Vibe (${tunedGenre})`}
+            </button>
+          )}
+          <input
+            type="text"
+            value={customFilter}
+            onChange={(e) => setCustomFilter(e.target.value)}
+            placeholder="Filter (e.g. 90s, Uganda, Lo-Fi)..."
+            className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
+          />
+        </div>
       </div>
 
       {loading ? (

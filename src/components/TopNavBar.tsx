@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { label: "DJ Mixes & Radio", href: "/browse/mixes" },
   { label: "Podcasts & Shows", href: "/browse/podcasts" },
   { label: "Series", href: "/browse/series" },
+  { label: "Anime", href: "/browse/anime" },
   { label: "Films", href: "/browse/films" },
   { label: "New & Popular", href: "/browse/new-popular" },
   { label: "My List", href: "/my-list" },

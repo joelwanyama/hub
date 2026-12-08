@@ -37,9 +37,16 @@ export const CATEGORIES: Record<string, CategoryConfig> = {
   },
   series: {
     slug: "series",
-    title: "Series & Anime",
-    description: "Trending series, seasonal anime, and episode trailers.",
-    query: "official series trailer 2026",
+    title: "TV Series",
+    description: "Trending TV shows, dramas, and series.",
+    query: "official tv series full episode 2026",
+    format: "video",
+  },
+  anime: {
+    slug: "anime",
+    title: "Anime",
+    description: "Trending seasonal anime, subbed & dubbed.",
+    query: "trending anime 2026",
     format: "video",
   },
   "new-popular": {
