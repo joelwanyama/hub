@@ -30,7 +30,7 @@ export default function MyListPage() {
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
       <h1 className="text-2xl md:text-3xl font-extrabold text-white mb-2">My List</h1>
       <p className="text-sm text-zinc-400 mb-8">
-        Your saved music, DJ mixes, podcasts, playlists, films, series, and anime.
+        Your saved music, DJ mixes, podcasts, playlists, films, series, anime and sports.
       </p>
 
       {items.length === 0 ? (
@@ -54,17 +54,21 @@ export default function MyListPage() {
             >
               <button
                 type="button"
-                onClick={() => playItem(item, items)}
+                onClick={() => {
+                  if (item.id.startsWith("sports-")) {
+                    try { const url = new URL(item.watchUrl); if (url.origin === "https://www.camel1.tv" && url.pathname.startsWith("/football/match-")) window.open(url.href, "_blank", "noopener,noreferrer"); } catch { /* invalid stored URL */ }
+                  } else playItem(item, items);
+                }}
                 className="w-full text-left"
               >
                 <div className="relative aspect-video w-full bg-black">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  {item.id.startsWith("sports-") ? <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">⚽</div> : <img
                     src={item.thumbnailUrl}
                     alt={item.title}
                     loading="lazy"
                     className="h-full w-full object-cover transition group-hover:scale-105"
-                  />
+                  />}
                   <span className="absolute top-2 left-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                     {item.format}
                   </span>
