@@ -313,9 +313,32 @@ function collectItems(
   }
 }
 
+function continuationOf(root: unknown): string | null {
+  if (!root || typeof root !== "object") return null;
+  if (Array.isArray(root)) { for (const item of root) { const t=continuationOf(item); if(t)return t; } return null; }
+  const o=root as Record<string,unknown>;
+  const renderer=o.continuationItemRenderer as {continuationEndpoint?:{continuationCommand?:{token?:string}}}|undefined;
+  const token=renderer?.continuationEndpoint?.continuationCommand?.token;
+  if(typeof token==='string'&&token.length<5000)return token;
+  for(const value of Object.values(o)){if(value&&typeof value==='object'){const t=continuationOf(value);if(t)return t;}}
+  return null;
+}
+function youtubeFilterParams(type:string, sort:string, duration:string):string {
+ const top:number[]=[];if(sort==='date')top.push(8,2);else if(sort==='views')top.push(8,3);
+ const filters:number[]=[];if(type==='video')filters.push(16,1);else if(type==='playlist')filters.push(16,3);
+ if(type!=='playlist'){if(duration==='short')filters.push(24,1);else if(duration==='long')filters.push(24,3);}
+ if(filters.length)top.push(18,filters.length,...filters);
+ return top.length?Buffer.from(top).toString('base64'):'';
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const rawQuery = (searchParams.get("q") || "afrobeats chill mix").trim();
+  const rawQuery = (searchParams.get("q") || "global music").trim().slice(0,160);
+  const token = searchParams.get("continuation") || "";
+  if(token && (token.length>5000 || !/^[A-Za-z0-9_=%-]+$/.test(token))) return NextResponse.json({error:"Invalid continuation",items:[]},{status:400});
+  const type = searchParams.get("type") || "all";
+  const sort = searchParams.get("sort") || "relevance";
+  const duration = searchParams.get("duration") || "any";
   const format = (searchParams.get("format") || "all") as DiscoverFormat;
 
   const formatSuffix: Record<DiscoverFormat, string> = {
@@ -330,16 +353,14 @@ export async function GET(req: NextRequest) {
   const query = `${rawQuery}${formatSuffix[format] ?? ""}`.trim();
 
   try {
-    const spParam = format === "playlist" ? "&sp=EgIQAw%3D%3D" : "";
-    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${spParam}`;
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": USER_AGENT,
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-      next: { revalidate: 300 },
-    });
-
+    let res:Response;
+    if(token){
+      res=await fetch("https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",{method:"POST",headers:{"User-Agent":USER_AGENT,"Content-Type":"application/json"},body:JSON.stringify({context:{client:{clientName:"WEB",clientVersion:"2.20251201.00.00"}},continuation:token}),signal:AbortSignal.timeout(15000),cache:"no-store"});
+    } else {
+      const sp=youtubeFilterParams(type==='all'&&format==='playlist'?'playlist':type,sort,duration);
+      const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${sp ? `&sp=${encodeURIComponent(sp)}` : ""}`;
+      res=await fetch(url,{headers:{"User-Agent":USER_AGENT,"Accept-Language":"en-US,en;q=0.9"},next:{revalidate:300},signal:AbortSignal.timeout(15000)});
+    }
     if (!res.ok) {
       return NextResponse.json(
         { items: [], query, error: `Upstream returned ${res.status}` },
@@ -347,8 +368,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const html = await res.text();
-    const initialData = extractInitialData(html);
+    const initialData = token ? await res.json() : extractInitialData(await res.text());
     if (!initialData) {
       return NextResponse.json(
         { items: [], query, error: "Could not parse discovery feed" },
@@ -363,7 +383,8 @@ export async function GET(req: NextRequest) {
       query: rawQuery,
       format,
       count: items.length,
-      items,
+      items: type==='video' ? items.filter(i=>i.kind==='video') : type==='playlist' ? items.filter(i=>i.kind==='playlist') : items,
+      continuation: continuationOf(initialData),
     });
   } catch (err) {
     return NextResponse.json(

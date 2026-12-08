@@ -12,11 +12,11 @@ export interface EntertainmentItem {
   score: string | null;
 }
 
-async function fetchAniListTrending(): Promise<EntertainmentItem[]> {
+async function fetchAniListTrending(genre:string, search:string): Promise<EntertainmentItem[]> {
   const query = `
-    query {
-      Page(page: 1, perPage: 16) {
-        media(type: ANIME, sort: TRENDING_DESC) {
+    query($genre: String, $search: String) {
+      Page(page: 1, perPage: 30) {
+        media(type: ANIME, sort: TRENDING_DESC, genre: $genre, search: $search) {
           id
           title { english romaji }
           seasonYear
@@ -33,7 +33,7 @@ async function fetchAniListTrending(): Promise<EntertainmentItem[]> {
   const res = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, variables: {genre:genre || null, search:search || null} }),
     next: { revalidate: 1800 },
   });
 
@@ -60,18 +60,19 @@ async function fetchAniListTrending(): Promise<EntertainmentItem[]> {
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv"): Promise<EntertainmentItem[]> {
+async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Promise<EntertainmentItem[]> {
   const apiKey = process.env.TMDB_API_KEY;
   if (!apiKey) return [];
 
-  const res = await fetch(
-    `https://api.themoviedb.org/3/trending/${type}/week?api_key=${apiKey}`,
-    { next: { revalidate: 1800 } }
-  );
+  const params=new URLSearchParams({api_key:apiKey});
+  let endpoint=`trending/${type}/week`;
+  if(search){endpoint=`search/${type}`;params.set('query',search);}
+  else if(genre){endpoint=`discover/${type}`;params.set('with_genres',genre);params.set('sort_by','popularity.desc');}
+  const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
   if (!res.ok) return [];
   const json = await res.json();
   const results = Array.isArray(json.results) ? json.results : [];
-  return results.slice(0, 16).map((item: Record<string, unknown>) => ({
+  return results.slice(0, 24).map((item: Record<string, unknown>) => ({
     id: `tmdb-${type}-${item.id}`,
     kind: type === "movie" ? "film" : "series",
     title: (item.title as string) || (item.name as string) || "Untitled",
@@ -91,13 +92,18 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const category = searchParams.get("category") || "anime";
 
+  const filter=(searchParams.get('filter')||'').trim().slice(0,80);
+  const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
-    const items = await fetchAniListTrending();
+    const items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter);
     return NextResponse.json({ category, source: "anilist", items });
   }
 
   const type = category === "films" ? "movie" : "tv";
-  const tmdbItems = await fetchTmdb(type);
+  const filmGenres:Record<string,string>={'Action':'28','Sci-Fi':'878','Thriller':'53','Comedy':'35','Animation':'16'};
+  const tvGenres:Record<string,string>={'Crime & Mystery':'80','Drama':'18','Sci-Fi':'10765','Comedy':'35','Docuseries':'99'};
+  const genres=type==='movie'?filmGenres:tvGenres;
+  const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });
   }

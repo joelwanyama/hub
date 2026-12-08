@@ -10,6 +10,8 @@ import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 export default function MyListPage() {
   const { playItem } = useGlobalPlayer();
   const [items, setItems] = useState<DiscoverItem[]>([]);
+  const [search,setSearch]=useState("");const [group,setGroup]=useState("All");
+  const visible=items.filter(i=>(group==='All'||categoryOf(i)===group)&&`${i.title} ${i.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
     const refresh = () => setItems(getSavedList());
@@ -34,6 +36,8 @@ export default function MyListPage() {
         Your saved music, DJ mixes, podcasts, playlists, films, series, anime, sports and live TV.
       </p>
 
+      {items.length>0 && <div className="mb-6 flex flex-wrap gap-2"><label className="sr-only" htmlFor="list-search">Search My List</label><input id="list-search" placeholder="Search My List" value={search} onChange={e=>setSearch(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"/><label className="sr-only" htmlFor="list-category">Category</label><select id="list-category" value={group} onChange={e=>setGroup(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"><option>All</option>{Array.from(new Set(items.map(categoryOf))).sort().map(g=><option key={g}>{g}</option>)}</select></div>}
+      {items.length>0&&!visible.length&&<p className="mb-6 text-sm text-zinc-400">No saved items match these filters.</p>}
       {items.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-[#14141a] p-10 text-center">
           <p className="text-sm text-zinc-400">
@@ -47,8 +51,8 @@ export default function MyListPage() {
           </Link>
         </div>
       ) : (
-        <div className="space-y-9">{Array.from(new Set(items.map(categoryOf))).sort().map(group => <section key={group}><h2 className="text-lg font-bold text-white mb-3">{group}</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.filter(item => categoryOf(item) === group).map((item) => (
+        <div className="space-y-9">{Array.from(new Set(visible.map(categoryOf))).sort().map(group => <section key={group}><h2 className="text-lg font-bold text-white mb-3">{group}</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {visible.filter(item => categoryOf(item) === group).map((item) => (
             <div
               key={item.id}
               className="group rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a]"

@@ -7,6 +7,7 @@ import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 const CATEGORY_OPTIONS: Record<string, string[]> = {
@@ -33,6 +34,10 @@ export default function BrowseCategoryPage() {
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
   const [tasteVersion, setTasteVersion] = useState(0);
+  const [debouncedFilter,setDebouncedFilter]=useState("");
+  useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
+  const [view,setView]=useState<"browse"|"youtube">("browse");
+  useEffect(()=>{setView("browse");setCustomFilter("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
@@ -57,9 +62,9 @@ export default function BrowseCategoryPage() {
       // ignore
     }
 
-    const personalizedQuery = customFilter.trim()
-      ? `${customFilter.trim()} ${config.query}`
-      : useMyVibe && activeGenre
+    const personalizedQuery = debouncedFilter.trim()
+      ? `${debouncedFilter.trim()} ${config.query}`
+      : useMyVibe && activeGenre && ["music","mixes","podcasts","playlists"].includes(category)
       ? `${activeGenre} ${config.query}`
       : config.query;
 
@@ -76,7 +81,7 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "anime") {
           const [animeRes, ytRes] = await Promise.all([
-            fetch("/api/entertainment?category=anime").then((r) => r.json()),
+            fetch(`/api/entertainment?category=anime&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
             fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
@@ -85,7 +90,7 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "series" || config!.slug === "new-popular") {
           const [tvRes, ytRes] = await Promise.all([
-            fetch("/api/entertainment?category=series").then((r) => r.json()),
+            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
             fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
@@ -94,7 +99,7 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "films") {
           const [filmRes, ytRes] = await Promise.all([
-            fetch("/api/entertainment?category=films").then((r) => r.json()),
+            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
             fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
@@ -113,7 +118,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config, useMyVibe, customFilter, tasteVersion]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion]);
 
   if (!config) {
     return (
@@ -140,7 +145,7 @@ export default function BrowseCategoryPage() {
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {tunedGenre && (
+          {tunedGenre && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
               onClick={() => setUseMyVibe((v) => !v)}
@@ -163,6 +168,8 @@ export default function BrowseCategoryPage() {
         </div>
       </div>
 
+      <div className="mb-5 flex gap-2" role="group" aria-label="Content source"><button onClick={()=>setView("browse")} aria-pressed={view==="browse"} className={`rounded-full px-4 py-2 text-sm font-bold ${view==="browse"?"bg-white text-black":"bg-zinc-800"}`}>Browse</button><button onClick={()=>setView("youtube")} aria-pressed={view==="youtube"} className={`rounded-full px-4 py-2 text-sm font-bold ${view==="youtube"?"bg-white text-black":"bg-zinc-800"}`}>YouTube</button></div>
+      {view==="youtube" ? <YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/> : <>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
         <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -302,6 +309,7 @@ export default function BrowseCategoryPage() {
         </div>
       )}
 
+      </>}
       <BannerAdSlot slotId={`hub-browse-${config.slug}`} variant="leaderboard" />
     </div>
   );
