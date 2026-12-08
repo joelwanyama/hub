@@ -4,8 +4,19 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
-import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
+import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
+
+const INLINE_GENRES = [
+  "Afrobeats",
+  "Amapiano",
+  "Hip-Hop",
+  "R&B / Soul",
+  "Lo-Fi & Chill",
+  "DJ Mixes",
+  "Podcasts",
+  "Gospel",
+];
 
 const TASTE_STORAGE_KEY = "hub_taste_v1";
 
@@ -16,11 +27,11 @@ interface FeedRow {
 }
 
 export default function HomePage() {
+  const { playItem } = useGlobalPlayer();
   const [taste, setTaste] = useState<UserTaste | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [rows, setRows] = useState<FeedRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeItem, setActiveItem] = useState<DiscoverItem | null>(null);
 
   const loadFeed = useCallback(async (t: UserTaste) => {
     setLoading(true);
@@ -92,7 +103,6 @@ export default function HomePage() {
       artists: ["Burna Boy", "Tems"],
     };
     setTaste(defaultTaste);
-    setShowOnboarding(true);
     loadFeed(defaultTaste);
   }, [loadFeed]);
 
@@ -148,7 +158,7 @@ export default function HomePage() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setActiveItem(heroItem)}
+                    onClick={() => playItem(heroItem, rows[0]?.items)}
                     className="hub-press inline-flex items-center gap-2.5 px-6 py-2.5 rounded-md bg-[#f4f4f7] hover:bg-white text-[#0b0b0f] text-sm sm:text-base font-bold shadow-lg"
                   >
                     ▶ Play Now
@@ -172,8 +182,47 @@ export default function HomePage() {
         )}
       </section>
 
+      {/* Inline Non-Blocking Taste Chip Bar */}
+      <div className="relative z-20 -mt-12 md:-mt-16 mx-auto max-w-[1600px] px-4 md:px-10 mb-6">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          <span className="shrink-0 text-xs font-semibold text-zinc-400 mr-1">
+            Vibe:
+          </span>
+          {INLINE_GENRES.map((g) => {
+            const active = taste?.genres.includes(g);
+            return (
+              <button
+                key={g}
+                type="button"
+                onClick={() =>
+                  handleSaveTaste({
+                    genres: [g],
+                    artists: taste?.artists ?? [],
+                    customVibe: taste?.customVibe,
+                  })
+                }
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-white text-black"
+                    : "border border-white/15 bg-[#14141a]/90 text-zinc-200 hover:border-white/40"
+                }`}
+              >
+                {g}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowOnboarding(true)}
+            className="shrink-0 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+          >
+            + Customize
+          </button>
+        </div>
+      </div>
+
       {/* Carousel Stack */}
-      <div className="relative z-20 -mt-10 md:-mt-14 space-y-8 md:space-y-10">
+      <div className="relative z-20 space-y-8 md:space-y-10">
         {loading && rows.length === 0 ? (
           <div className="mx-auto max-w-[1600px] px-4 md:px-10 grid grid-cols-2 sm:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -203,7 +252,7 @@ export default function HomePage() {
                       <button
                         key={`${row.title}-${item.id}`}
                         type="button"
-                        onClick={() => setActiveItem(item)}
+                        onClick={() => playItem(item, row.items)}
                         className="group relative shrink-0 w-[230px] sm:w-[260px] lg:w-[285px] text-left select-none"
                       >
                         <div className="relative aspect-video w-full rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition duration-200 group-hover:border-[#686c82] group-hover:scale-[1.03]">
@@ -250,8 +299,6 @@ export default function HomePage() {
         onSave={handleSaveTaste}
         onClose={() => setShowOnboarding(false)}
       />
-
-      <DiscoverPlayerModal item={activeItem} onClose={() => setActiveItem(null)} />
     </div>
   );
 }

@@ -1,16 +1,27 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import type { DiscoverItem } from "@/app/api/discover/route";
-import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { DiscoverFormat, DiscoverItem } from "@/app/api/discover/route";
+import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+
+const SEARCH_FORMATS: { id: DiscoverFormat; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "music", label: "Music" },
+  { id: "mix", label: "Mixes" },
+  { id: "podcast", label: "Podcasts" },
+  { id: "video", label: "Video" },
+  { id: "playlist", label: "Playlists" },
+];
 
 function SearchResultsInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const { playItem } = useGlobalPlayer();
   const q = searchParams.get("q")?.trim() || "";
+  const format = (searchParams.get("format") || "all") as DiscoverFormat;
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [activeItem, setActiveItem] = useState<DiscoverItem | null>(null);
 
   useEffect(() => {
     if (!q) {
@@ -19,7 +30,7 @@ function SearchResultsInner() {
     }
     let cancelled = false;
     setLoading(true);
-    fetch(`/api/discover?q=${encodeURIComponent(q)}&format=all`)
+    fetch(`/api/discover?q=${encodeURIComponent(q)}&format=${encodeURIComponent(format)}`)
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled) {
@@ -35,13 +46,36 @@ function SearchResultsInner() {
     return () => {
       cancelled = true;
     };
-  }, [q]);
+  }, [q, format]);
+
+  const setFormat = (nextFormat: DiscoverFormat) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("format", nextFormat);
+    router.push(`/search?${params.toString()}`);
+  };
 
   return (
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
-      <h1 className="text-xl md:text-2xl font-bold text-white mb-6">
+      <h1 className="text-xl md:text-2xl font-bold text-white mb-4">
         {q ? `Results for "${q}"` : "Search Music, Podcasts, Mixes & Videos"}
       </h1>
+
+      <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/10 pb-2">
+        {SEARCH_FORMATS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setFormat(tab.id)}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              format === tab.id
+                ? "bg-white text-black"
+                : "bg-white/5 text-zinc-300 hover:bg-white/15"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -59,7 +93,7 @@ function SearchResultsInner() {
             <button
               key={`${item.kind}-${item.id}`}
               type="button"
-              onClick={() => setActiveItem(item)}
+              onClick={() => playItem(item, items)}
               className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
             >
               <div className="relative aspect-video w-full bg-black">
@@ -85,8 +119,6 @@ function SearchResultsInner() {
           ))}
         </div>
       )}
-
-      <DiscoverPlayerModal item={activeItem} onClose={() => setActiveItem(null)} />
     </div>
   );
 }

@@ -3,6 +3,8 @@
 import React, { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { HubProvider } from "@/lib/store";
+import { GlobalPlayerProvider } from "./GlobalPlayerContext";
+import { MiniPlayerBar } from "./MiniPlayerBar";
 import { TopNavBar } from "./TopNavBar";
 import { DetailModal } from "./DetailModal";
 
@@ -40,7 +42,10 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <HubProvider>
-      <ShellFrame>{children}</ShellFrame>
+      <GlobalPlayerProvider>
+        <ShellFrame>{children}</ShellFrame>
+        <MiniPlayerBar />
+      </GlobalPlayerProvider>
     </HubProvider>
   );
 }
