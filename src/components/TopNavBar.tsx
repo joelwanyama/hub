@@ -18,7 +18,8 @@ import { HubMark } from "./HubMark";
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
   { label: "Music", href: "/browse/music" },
-  { label: "Podcasts & Mixes", href: "/browse/podcasts" },
+  { label: "DJ Mixes & Radio", href: "/browse/mixes" },
+  { label: "Podcasts & Shows", href: "/browse/podcasts" },
   { label: "Series", href: "/browse/series" },
   { label: "Films", href: "/browse/films" },
   { label: "New & Popular", href: "/browse/new-popular" },

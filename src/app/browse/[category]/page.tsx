@@ -1,24 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
-const CATEGORY_TITLES: Record<string, string> = {
-  music: "Music & Playlists",
-  podcasts: "Podcasts & DJ Mixes",
-  series: "Series & Anime",
-  films: "Films & Trailers",
-  "new-popular": "New & Popular",
-};
-
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
-  const category = params?.category || "music";
-  const pageTitle = CATEGORY_TITLES[category] || "Browse";
+  const category = params?.category || "";
+  const config = getCategory(category);
 
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
@@ -26,37 +20,41 @@ export default function BrowseCategoryPage() {
   const [activeItem, setActiveItem] = useState<DiscoverItem | null>(null);
 
   useEffect(() => {
+    if (!config) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
 
     async function load() {
       try {
-        if (category === "music") {
-          const res = await fetch("/api/discover?q=top+music+hits+2026&format=music");
+        if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts") {
+          const res = await fetch(
+            `/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`
+          );
           const data = await res.json();
-          if (!cancelled) setDiscoverItems(Array.isArray(data.items) ? data.items : []);
-        } else if (category === "podcasts") {
-          const res = await fetch("/api/discover?q=trending+podcast+dj+mix&format=podcast");
-          const data = await res.json();
-          if (!cancelled) setDiscoverItems(Array.isArray(data.items) ? data.items : []);
-        } else if (category === "series" || category === "new-popular") {
+          if (!cancelled) {
+            setEntertainmentItems([]);
+            setDiscoverItems(Array.isArray(data.items) ? data.items : []);
+          }
+        } else if (config!.slug === "series" || config!.slug === "new-popular") {
           const [animeRes, tvRes, ytRes] = await Promise.all([
             fetch("/api/entertainment?category=anime").then((r) => r.json()),
             fetch("/api/entertainment?category=series").then((r) => r.json()),
-            fetch("/api/discover?q=official+series+trailer+2026&format=video").then((r) => r.json()),
+            fetch(`/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
-            const combined = [
+            setEntertainmentItems([
               ...(Array.isArray(tvRes.items) ? tvRes.items : []),
               ...(Array.isArray(animeRes.items) ? animeRes.items : []),
-            ];
-            setEntertainmentItems(combined);
+            ]);
             setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
           }
-        } else if (category === "films") {
+        } else if (config!.slug === "films") {
           const [filmRes, ytRes] = await Promise.all([
             fetch("/api/entertainment?category=films").then((r) => r.json()),
-            fetch("/api/discover?q=official+movie+trailer+2026&format=video").then((r) => r.json()),
+            fetch(`/api/discover?q=${encodeURIComponent(config!.query)}&format=${config!.format}`).then((r) => r.json()),
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(filmRes.items) ? filmRes.items : []);
@@ -74,15 +72,31 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [category]);
+  }, [config]);
+
+  if (!config) {
+    return (
+      <div className="min-h-screen bg-[#0b0b0f] pt-28 pb-16 px-4 text-center">
+        <h1 className="text-3xl font-extrabold text-white">404 — Category Not Found</h1>
+        <p className="mt-2 text-sm text-zinc-400">
+          That category doesn&apos;t exist on Hub.
+        </p>
+        <Link
+          href="/browse"
+          className="mt-6 inline-block rounded-md bg-[#e50914] px-5 py-2.5 text-xs font-bold text-white"
+        >
+          Browse All Categories
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl md:text-3xl font-extrabold text-white">{pageTitle}</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
+        <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
       </div>
-
-      <BannerAdSlot slotId={`hub-browse-${category}`} variant="leaderboard" />
 
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">
@@ -188,6 +202,7 @@ export default function BrowseCategoryPage() {
         </div>
       )}
 
+      <BannerAdSlot slotId={`hub-browse-${config.slug}`} variant="leaderboard" />
       <DiscoverPlayerModal item={activeItem} onClose={() => setActiveItem(null)} />
     </div>
   );

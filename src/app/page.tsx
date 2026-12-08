@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { DiscoverPlayerModal } from "@/components/DiscoverPlayerModal";
@@ -10,6 +11,7 @@ const TASTE_STORAGE_KEY = "hub_taste_v1";
 
 interface FeedRow {
   title: string;
+  href?: string;
   items: DiscoverItem[];
 }
 
@@ -34,27 +36,38 @@ export default function HomePage() {
     const secondaryGenre = t.genres[0] || "afrobeats";
 
     const queries = [
-      { title: "Made For You", q: primaryQuery, format: "all" },
-      { title: "DJ Mixes & Radio", q: `${secondaryGenre} dj mix`, format: "mix" },
-      { title: "Music Videos", q: `${primaryQuery} official video`, format: "video" },
-      { title: "Podcasts & Shows", q: `${secondaryGenre} podcast`, format: "podcast" },
-      { title: "YouTube Playlists", q: `${secondaryGenre} playlist`, format: "playlist" },
+      { title: "Made For You", href: "/browse/new-popular", q: primaryQuery, format: "all" },
+      { title: "DJ Mixes & Radio", href: "/browse/mixes", q: `${secondaryGenre} dj mix`, format: "mix" },
+      { title: "Music Videos", href: "/browse/music", q: `${primaryQuery} official video`, format: "video" },
+      { title: "Podcasts & Shows", href: "/browse/podcasts", q: `${secondaryGenre} podcast`, format: "podcast" },
+      { title: "YouTube Playlists", href: "/browse/music", q: `${secondaryGenre} playlist`, format: "playlist" },
     ];
 
     try {
+      const seenIds = new Set<string>();
       const results = await Promise.all(
         queries.map(async (entry) => {
           const res = await fetch(
             `/api/discover?q=${encodeURIComponent(entry.q)}&format=${entry.format}`
           );
           const data = await res.json();
+          const rawItems = Array.isArray(data.items) ? (data.items as DiscoverItem[]) : [];
           return {
             title: entry.title,
-            items: Array.isArray(data.items) ? (data.items as DiscoverItem[]) : [],
+            href: entry.href,
+            items: rawItems,
           };
         })
       );
-      setRows(results.filter((r) => r.items.length > 0));
+      const deduped = results.map((row) => ({
+        ...row,
+        items: row.items.filter((item) => {
+          if (seenIds.has(item.id)) return false;
+          seenIds.add(item.id);
+          return true;
+        }),
+      }));
+      setRows(deduped.filter((r) => r.items.length > 0));
     } catch {
       setRows([]);
     } finally {
@@ -175,6 +188,14 @@ export default function HomePage() {
                   <h2 className="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-[#f4f4f7]">
                     {row.title}
                   </h2>
+                  {row.href && (
+                    <Link
+                      href={row.href}
+                      className="text-xs font-semibold text-zinc-400 hover:text-white transition"
+                    >
+                      See all →
+                    </Link>
+                  )}
                 </div>
                 <div className="mx-auto max-w-[1600px]">
                   <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto px-4 md:px-10 py-2 scroll-smooth">
