@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { SaveButton } from "./SaveButton";
+import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -126,7 +127,8 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
         {mode === "video" ? (
           <>
             {isAnilist ? (
-              <div className="max-h-[55vh] overflow-y-auto p-5">
+              <div className="max-h-[65vh] overflow-y-auto p-5">
+                <AnimeFallbackPlayer title={item.title} />
                 <p className="text-sm text-zinc-300">Watch episodes with the listed providers. Availability, subtitles and subscription requirements vary by region.</p>
                 {!animeSources ? <p className="mt-4 text-sm text-zinc-400">Loading sources…</p> : <>
                   {animeSources.error && <p className="mt-4 text-sm text-amber-400">{animeSources.error}</p>}
