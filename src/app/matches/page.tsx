@@ -44,10 +44,10 @@ export default function SportsPage() {
     <div className="flex flex-wrap gap-2" role="group" aria-label="Match status">
       {([{id:'all',label:'All',count:matches.length},{id:'live',label:'Live',count:liveCount},{id:'upcoming',label:'Upcoming',count:upcomingCount}] as const).map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab===t.id?'bg-white text-black':'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{t.label} <span className="ml-1 opacity-60">{t.count}</span></button>)}
     </div>
-    <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+    <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-zinc-300">Search & competition {search||filter!=='All competitions'?'· Active':''} ▾</summary><div className="mt-3 flex flex-col gap-3 sm:flex-row">
       <label className="sr-only" htmlFor="sports-search">Search teams or competitions</label><input id="sports-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search teams or competitions" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500" />
       <label className="sr-only" htmlFor="sports-competition">Competition</label><select id="sports-competition" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border border-white/15 bg-zinc-900 px-3 py-2.5 text-sm text-white"><option>All competitions</option>{leagues.map(l=><option key={l}>{l}</option>)}</select>
-    </div>
+    </div><button onClick={()=>{setSearch('');setFilter('All competitions')}} className="mt-2 text-xs underline text-zinc-400">Clear match filters</button></details>
     <p className="mt-3 text-xs text-zinc-500">Source: Camel Live · Refreshes approximately every minute{updated ? ` · Last checked ${updated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : ''}</p>
   </div>
   {loading ? <p className="mt-8 text-zinc-400">Loading sports…</p> : error && !matches.length ? <p className="mt-8 text-amber-300">{error} <a className="underline" href="https://www.camel1.tv/" target="_blank" rel="noopener noreferrer">Open Camel Live</a></p> : <>

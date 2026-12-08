@@ -3,9 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import { useGlobalPlayer } from "./GlobalPlayerContext";
+import { usePathname } from "next/navigation";
+import { useHub } from "@/lib/store";
 import { DiscoverPlayerModal } from "./DiscoverPlayerModal";
 
 export function MiniPlayerBar() {
+  const pathname=usePathname();
+  const {activeProfile}=useHub();
+  const showQuickNav=!activeProfile.isKids&&!pathname.startsWith("/watch")&&!pathname.startsWith("/profiles");
   const { currentItem, isExpanded, setExpanded, playNext, closePlayer } =
     useGlobalPlayer();
 
@@ -32,7 +37,7 @@ export function MiniPlayerBar() {
       />
 
       {!isExpanded && (
-        <div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/15 bg-[#121216]/95 px-4 py-2.5 backdrop-blur-md shadow-2xl">
+        <div className={`fixed ${showQuickNav ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-0"} inset-x-0 z-40 border-t border-white/15 bg-[#121216]/95 px-4 py-2.5 backdrop-blur-md shadow-2xl`}>
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <button
               type="button"

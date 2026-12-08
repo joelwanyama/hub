@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { label: "Films & Series", href: "/browse/films" },
   { label: "Sports", href: "/sports" },
   { label: "Live TV", href: "/live-tv" },
-  { label: "Explore", href: "/collections/stem" },
+  { label: "Explore all", href: "/browse" },
   { label: "Kids", href: "/kids" },
   { label: "My List", href: "/my-list" },
 ];

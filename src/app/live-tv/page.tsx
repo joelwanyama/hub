@@ -21,11 +21,11 @@ export default function LiveTvPage({sportsOnly=false}:{sportsOnly?:boolean}){
   <SourceControls enabled={enabled} toggle={toggle} label="Live channels"/>
   {ready&&enabled.youtube&&<YouTubeExplore identity={sportsOnly?'youtube-sports':'youtube-live-tv'} topic={sportsOnly?'sports':'live television'} presets={sportsOnly?['Football','Basketball','Tennis','Wrestling','Highlights','Interviews']:['News','Documentary','Music','Entertainment','Sports']}/>}
   {ready&&enabled.featured&&<>
-  <div className="mt-7 rounded-xl border border-white/10 bg-[#15151c] p-4 flex flex-wrap gap-3">
+  <details className="mt-7 rounded-lg border border-white/10 bg-[#15151c] px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Channel filters {country!=='world'||(category!=='all'&&!sportsOnly)||search?'· Active':''} ▾</summary><div className="mt-3 flex flex-wrap gap-3">
    <label className="text-xs text-zinc-400">Country<br/><select aria-label="Country" value={country} onChange={e=>setCountry(e.target.value)} className="mt-1 rounded bg-zinc-800 px-3 py-2 text-sm text-white">{countries.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>
    {!sportsOnly && <label className="text-xs text-zinc-400">Category<br/><select aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)} className="mt-1 rounded bg-zinc-800 px-3 py-2 text-sm text-white">{categories.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>}
    <label className="min-w-[200px] grow text-xs text-zinc-400">Search channels<br/><input value={search} onChange={e=>{setSearch(e.target.value);setLimit(96)}} placeholder="Channel or category" className="mt-1 w-full rounded bg-zinc-800 px-3 py-2 text-sm text-white"/></label>
-  </div>
+  </div><button onClick={()=>{setCountry('world');setCategory(sportsOnly?'sports':'all');setSearch('')}} className="mt-3 text-xs underline text-zinc-400">Clear channel filters</button></details>
   <p className="mt-4 text-xs text-zinc-500">{loading?'Loading channels…':`${results.length} channels · displaying ${visible.length}`}</p>
   {error && <p role="alert" className="mt-6 text-amber-300">{error}</p>}
   {!loading&&!error&&!results.length && <p className="mt-8 text-zinc-400">No channels found. Try another country or category.</p>}

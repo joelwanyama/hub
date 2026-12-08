@@ -151,7 +151,7 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
@@ -173,7 +173,7 @@ export default function BrowseCategoryPage() {
             placeholder="Filter (e.g. 90s, Uganda, Lo-Fi)..."
             className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
           />
-        </div>
+        </div>{customFilter&&<button onClick={()=>setCustomFilter("")} className="mt-2 text-xs underline text-zinc-400">Clear filter</button>}</details>
       </div>
 
       <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
@@ -181,7 +181,7 @@ export default function BrowseCategoryPage() {
       {ready&&enabled.featured&&<>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Featured topics">
           {CATEGORY_OPTIONS[config.slug].map((opt) => {
             const active =
               (opt === "Trending" && !customFilter) ||
