@@ -7,6 +7,7 @@ import { GlobalPlayerProvider } from "./GlobalPlayerContext";
 import { MiniPlayerBar } from "./MiniPlayerBar";
 import { TopNavBar } from "./TopNavBar";
 import { DetailModal } from "./DetailModal";
+import { PwaProvider } from "./PwaProvider";
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -41,11 +42,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <HubProvider>
+    <PwaProvider><HubProvider>
       <GlobalPlayerProvider>
         <ShellFrame>{children}</ShellFrame>
         <MiniPlayerBar />
       </GlobalPlayerProvider>
-    </HubProvider>
+    </HubProvider></PwaProvider>
   );
 }

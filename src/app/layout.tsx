@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
@@ -17,8 +17,13 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Hub | Stream Originals, Series & Cinema",
-  description: "Signed-in streaming media showcase and theater player.",
+  description: "Discover music, podcasts, films, anime and sports in Hub.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Hub", statusBarStyle: "black-translucent" },
+  icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
 };
+
+export const viewport: Viewport = { themeColor: "#0b0b0f", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
