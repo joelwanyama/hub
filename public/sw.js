@@ -1,4 +1,4 @@
-const OFFLINE_CACHE='hub-offline-v2';
+const OFFLINE_CACHE='hub-offline-v3';
 const ASSET_CACHE='hub-assets-v2';
 const PUBLIC_CACHE='hub-public-data-v3';
 const OFFLINE_URL='/offline.html';
