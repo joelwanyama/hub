@@ -10,6 +10,16 @@ export function MiniPlayerBar() {
     useGlobalPlayer();
 
   if (!currentItem) return null;
+  let watchLink: string | null = null;
+  try {
+    const url = new URL(currentItem.watchUrl);
+    if (url.hostname === "www.youtube.com" || url.hostname === "youtube.com") {
+      const list = url.searchParams.get("list");
+      const video = url.searchParams.get("v");
+      if (currentItem.kind === "playlist" && list && /^[\w-]+$/.test(list)) watchLink = `/watch?list=${encodeURIComponent(list)}&title=${encodeURIComponent(currentItem.title)}`;
+      else if (video && /^[\w-]{11}$/.test(video)) watchLink = `/watch?v=${encodeURIComponent(video)}&title=${encodeURIComponent(currentItem.title)}`;
+    }
+  } catch {}
 
   return (
     <>
@@ -45,16 +55,7 @@ export function MiniPlayerBar() {
             </button>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Link
-                href={`/watch?${
-                  currentItem.kind === "playlist"
-                    ? `list=${encodeURIComponent(currentItem.id)}`
-                    : `v=${encodeURIComponent(currentItem.id)}`
-                }&title=${encodeURIComponent(currentItem.title)}`}
-                className="hidden sm:inline-block rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10"
-              >
-                Share
-              </Link>
+              {watchLink && <Link href={watchLink} className="hidden sm:inline-block rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10">Open watch page</Link>}
               <button
                 type="button"
                 onClick={playNext}

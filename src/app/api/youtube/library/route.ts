@@ -18,8 +18,9 @@ export async function GET(req: NextRequest) {
     const results = await Promise.all(endpoints.map(async (endpoint) => {
       const res = await fetch(`https://www.googleapis.com/youtube/v3/${endpoint}`, {headers:{Authorization:`Bearer ${token}`}, cache:'no-store'});
       const data = await res.json();
-      return res.ok ? {items:data.items || []} : {items:[], error: data.error?.message || 'YouTube request failed'};
+      return res.ok ? {items:data.items || []} : {items:[], unauthorized:res.status===401, error: data.error?.message || 'YouTube request failed'};
     }));
+    if (results.some(r => r.unauthorized)) return NextResponse.json({connected:false,error:'Your YouTube session expired. Please connect again.'},{status:401,headers:{'Cache-Control':'no-store'}});
     return NextResponse.json({connected:true, playlists:results[0], likes:results[1], subscriptions:results[2]}, {headers:{'Cache-Control':'no-store'}});
   } catch {return NextResponse.json({connected:false, error:'Session expired. Please connect again.'}, {status:401,headers:{'Cache-Control':'no-store'}});}
 }
