@@ -254,8 +254,8 @@ function collectItems(
         thumbnailUrl:
           thumbnailUrl.startsWith("//") ? `https:${thumbnailUrl}` : thumbnailUrl ||
           "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
-        durationLabel: badgeText || durationPart || "Playlist",
-        viewCount: viewsPart || "Playlist",
+        durationLabel: badgeText || "Playlist",
+        viewCount: "Playlist",
         embedUrl: `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1`,
         watchUrl: `https://www.youtube.com/playlist?list=${playlistId}`,
       });
