@@ -202,9 +202,11 @@ export default function BrowseCategoryPage() {
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {entertainmentItems.map((item) => (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } }}
                     onClick={() => {
                       if (item.trailerEmbedUrl) {
                         playItem({
@@ -231,6 +233,7 @@ export default function BrowseCategoryPage() {
                         loading="lazy"
                         className="h-full w-full object-cover transition group-hover:scale-105"
                       />
+                      <SaveButton item={{ id: item.id, kind: "video", format: "video", title: item.title, creator: item.subtitle, thumbnailUrl: item.backdropUrl || item.posterUrl, durationLabel: item.score || item.kind, viewCount: "", embedUrl: item.trailerEmbedUrl || "", watchUrl: item.trailerEmbedUrl || "" }} className="absolute top-2 left-2 z-10" />
                       {item.score && (
                         <span className="absolute top-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
                           {item.score}
@@ -241,7 +244,7 @@ export default function BrowseCategoryPage() {
                       <p className="truncate text-xs font-bold text-white">{item.title}</p>
                       <p className="truncate text-[11px] text-zinc-400">{item.subtitle}</p>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </section>
