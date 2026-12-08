@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DiscoverFormat, DiscoverItem } from "@/app/api/discover/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+import { SaveButton } from "@/components/SaveButton";
 
 const SEARCH_FORMATS: { id: DiscoverFormat; label: string }[] = [
   { id: "all", label: "All" },

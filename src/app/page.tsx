@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+import { SaveButton } from "@/components/SaveButton";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
 
 const INLINE_GENRES = [
@@ -51,7 +52,7 @@ export default function HomePage() {
       { title: "DJ Mixes & Radio", href: "/browse/mixes", q: `${secondaryGenre} dj mix`, format: "mix" },
       { title: "Music Videos", href: "/browse/music", q: `${primaryQuery} official video`, format: "video" },
       { title: "Podcasts & Shows", href: "/browse/podcasts", q: `${secondaryGenre} podcast`, format: "podcast" },
-      { title: "YouTube Playlists", href: "/browse/music", q: `${secondaryGenre} playlist`, format: "playlist" },
+      { title: "YouTube Playlists", href: "/browse/playlists", q: `${secondaryGenre} playlist`, format: "playlist" },
     ];
 
     try {

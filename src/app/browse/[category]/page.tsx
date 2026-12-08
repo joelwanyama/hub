@@ -7,6 +7,7 @@ import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
+import { SaveButton } from "@/components/SaveButton";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
 const CATEGORY_OPTIONS: Record<string, string[]> = {
@@ -63,7 +64,7 @@ export default function BrowseCategoryPage() {
 
     async function load() {
       try {
-        if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts") {
+        if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts" || config!.slug === "playlists") {
           const res = await fetch(
             `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`
           );

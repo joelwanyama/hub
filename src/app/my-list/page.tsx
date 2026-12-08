@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
-import { getSavedList, toggleSavedList } from "@/lib/myList";
+import { MY_LIST_CHANGED_EVENT, getSavedList, toggleSavedList } from "@/lib/myList";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
 export default function MyListPage() {
