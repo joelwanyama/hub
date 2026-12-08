@@ -53,6 +53,22 @@ export function SpotifyTasteModal({
   const [genres, setGenres] = useState<string[]>(initialTaste?.genres ?? []);
   const [artists, setArtists] = useState<string[]>(initialTaste?.artists ?? []);
   const [customVibe, setCustomVibe] = useState(initialTaste?.customVibe ?? "");
+  const [ytStatus, setYtStatus] = useState<string | null>(null);
+
+  const handleConnectYouTube = async () => {
+    setYtStatus("Checking YouTube OAuth...");
+    try {
+      const res = await fetch("/api/youtube/auth");
+      if (res.redirected) {
+        window.location.href = res.url;
+        return;
+      }
+      const data = await res.json();
+      setYtStatus(data.message || "YouTube OAuth not configured yet.");
+    } catch {
+      setYtStatus("Could not reach YouTube OAuth endpoint.");
+    }
+  };
 
   if (!open) return null;
 
@@ -104,6 +120,26 @@ export function SpotifyTasteModal({
 
         {/* Body */}
         <div className="max-h-[62vh] overflow-y-auto p-6">
+          <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+            <div>
+              <p className="text-xs font-bold text-white">Have a YouTube account?</p>
+              <p className="text-[11px] text-zinc-400">
+                Sync your liked music, subscriptions &amp; playlists automatically.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleConnectYouTube}
+              className="shrink-0 rounded-full bg-[#ff0000] px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700"
+            >
+              Connect YouTube
+            </button>
+          </div>
+          {ytStatus && (
+            <p className="mb-4 rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
+              {ytStatus}
+            </p>
+          )}
           {step === 1 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {GENRE_OPTIONS.map((g) => {
