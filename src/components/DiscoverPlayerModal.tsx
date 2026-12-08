@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { SaveButton } from "./SaveButton";
+import { AnimeYouTubeResults } from "./AnimeYouTubeResults";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 import { LiveTvPlayer } from "./LiveTvPlayer";
 
@@ -133,6 +134,7 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
             {isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
+                <AnimeYouTubeResults title={item.title} />
                 <p className="text-sm text-zinc-300">Watch episodes with the listed providers. Availability, subtitles and subscription requirements vary by region.</p>
                 {!animeSources ? <p className="mt-4 text-sm text-zinc-400">Loading sources…</p> : <>
                   {animeSources.error && <p className="mt-4 text-sm text-amber-400">{animeSources.error}</p>}

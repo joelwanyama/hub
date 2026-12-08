@@ -1,6 +1,6 @@
 const OFFLINE_CACHE='hub-offline-v2';
 const ASSET_CACHE='hub-assets-v2';
-const PUBLIC_CACHE='hub-public-data-v2';
+const PUBLIC_CACHE='hub-public-data-v3';
 const OFFLINE_URL='/offline.html';
 self.addEventListener('install',event=>event.waitUntil(caches.open(OFFLINE_CACHE).then(c=>c.add(OFFLINE_URL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hub-')&&![OFFLINE_CACHE,ASSET_CACHE,PUBLIC_CACHE].includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
@@ -10,7 +10,7 @@ self.addEventListener('fetch',event=>{
  if(req.mode==='navigate'&&!url.pathname.startsWith('/api/')){event.respondWith(fetch(req).catch(async()=>await caches.match(OFFLINE_URL)||Response.error()));return}
  if(url.pathname.startsWith('/_next/static/')||url.pathname.startsWith('/icons/')){event.respondWith((async()=>{const c=await caches.open(ASSET_CACHE),hit=await c.match(req);if(hit)return hit;const res=await fetch(req);if(res.ok){await c.put(req,res.clone());await trim(c,100)}return res})());return}
  // Only explicitly public catalogues: no search terms, OAuth, accounts or video/media.
- if(url.pathname==='/api/live-tv'||url.pathname==='/api/entertainment'){
+ if(url.pathname==='/api/live-tv'||(url.pathname==='/api/entertainment'&&!url.searchParams.get('filter'))){
   event.respondWith((async()=>{const c=await caches.open(PUBLIC_CACHE),hit=await c.match(req);const time=hit?Number(hit.headers.get('x-hub-cached-at')):0;
    const fresh=async()=>{const response=await fetch(req);if(response.ok){const headers=new Headers(response.headers);headers.set('x-hub-cached-at',String(Date.now()));const copy=new Response(await response.clone().blob(),{status:response.status,statusText:response.statusText,headers});await c.put(req,copy);await trim(c,24)}return response};
    if(hit&&Date.now()-time<5*60*1000)return hit;try{return await fresh()}catch{if(hit&&Date.now()-time<60*60*1000)return hit;throw new Error('Offline')}
