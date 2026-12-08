@@ -12,11 +12,17 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
+  const [season, setSeason] = useState(1);
+  const [episode, setEpisode] = useState(1);
+  const [animeAudio, setAnimeAudio] = useState<"sub" | "dub">("sub");
 
   useEffect(() => {
     if (!item) return;
     setMode("video");
     setLyrics(null);
+    setSeason(1);
+    setEpisode(1);
+    setAnimeAudio("sub");
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -103,15 +109,80 @@ export function DiscoverPlayerModal({ item, onClose }: DiscoverPlayerModalProps)
 
         {/* Body */}
         {mode === "video" ? (
-          <div className="aspect-video w-full bg-black">
-            <iframe
-              src={item.embedUrl}
-              title={item.title}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="h-full w-full border-0"
-            />
-          </div>
+          <>
+            <div className="aspect-video w-full bg-black">
+              <iframe
+                src={activeEmbedUrl}
+                title={item.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            </div>
+
+            {(isTmdbTv || isAnilist) && (
+              <div className="border-t border-white/10 bg-zinc-900/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isTmdbTv && (
+                    <label className="flex items-center gap-1.5 text-xs text-zinc-300">
+                      <span>Season</span>
+                      <select
+                        value={season}
+                        onChange={(e) => {
+                          setSeason(Number(e.target.value));
+                          setEpisode(1);
+                        }}
+                        className="rounded bg-zinc-800 border border-white/15 px-2 py-1 text-xs text-white"
+                      >
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <option key={s} value={s}>
+                            S{s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <span className="text-xs text-zinc-400 mr-1">Episodes:</span>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((ep) => (
+                      <button
+                        key={ep}
+                        type="button"
+                        onClick={() => setEpisode(ep)}
+                        className={`rounded px-2.5 py-1 text-xs font-semibold transition ${
+                          episode === ep
+                            ? "bg-[#e50914] text-white"
+                            : "bg-white/10 text-zinc-300 hover:bg-white/20"
+                        }`}
+                      >
+                        E{ep}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {isAnilist && (
+                  <div className="flex items-center gap-1.5">
+                    {(["sub", "dub"] as const).map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setAnimeAudio(lang)}
+                        className={`rounded px-2.5 py-1 text-xs font-bold uppercase ${
+                          animeAudio === lang
+                            ? "bg-white text-black"
+                            : "bg-white/10 text-zinc-300"
+                        }`}
+                      >
+                        {lang}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         ) : (
           <div className="grid gap-6 p-6 md:grid-cols-[220px_1fr] max-h-[70vh] overflow-y-auto">
             <div className="space-y-3">

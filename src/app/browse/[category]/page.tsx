@@ -9,6 +9,16 @@ import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 
+const CATEGORY_OPTIONS: Record<string, string[]> = {
+  music: ["Trending", "Afrobeats", "Amapiano", "Hip-Hop", "R&B / Soul", "Lo-Fi", "Gospel"],
+  mixes: ["Trending", "Afrobeats Mix", "Amapiano Mix", "Hip-Hop Mix", "Chill / Lo-Fi", "House / Techno"],
+  podcasts: ["Trending", "Tech & AI", "Comedy", "Business", "Music Culture", "Sports"],
+  films: ["Trending", "Action", "Sci-Fi", "Thriller", "Comedy", "African Cinema", "Animation"],
+  series: ["Trending", "Crime & Mystery", "Drama", "Sci-Fi", "Comedy", "Docuseries"],
+  anime: ["Trending", "Action", "Fantasy", "Romance", "Sci-Fi", "Slice of Life"],
+  "new-popular": ["Trending", "Music", "Mixes", "Films", "Series", "Anime"],
+};
+
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
   const category = params?.category || "";
@@ -149,6 +159,31 @@ export default function BrowseCategoryPage() {
           />
         </div>
       </div>
+
+      {/* Netflix-style Sub-Category Option Pills */}
+      {CATEGORY_OPTIONS[config.slug] && (
+        <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {CATEGORY_OPTIONS[config.slug].map((opt) => {
+            const active =
+              (opt === "Trending" && !customFilter) ||
+              customFilter.toLowerCase() === opt.toLowerCase();
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setCustomFilter(opt === "Trending" ? "" : opt)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-white text-black"
+                    : "border border-white/15 bg-[#14141a] text-zinc-300 hover:border-white/40"
+                }`}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">
