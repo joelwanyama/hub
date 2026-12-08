@@ -27,7 +27,8 @@ export function MiniPlayerBar() {
         key={currentItem.id}
         item={currentItem}
         expanded={isExpanded}
-        onClose={() => setExpanded(false)}
+        onClose={closePlayer}
+        onMinimize={() => setExpanded(false)}
       />
 
       {!isExpanded && (

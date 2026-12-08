@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
+import { SeriesEpisodes } from "./SeriesEpisodes";
 import { SaveButton } from "./SaveButton";
 import { AnimeYouTubeResults } from "./AnimeYouTubeResults";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
@@ -10,10 +11,11 @@ import { LiveTvPlayer } from "./LiveTvPlayer";
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
   onClose: () => void;
+  onMinimize: () => void;
   expanded: boolean;
 }
 
-export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerModalProps) {
+export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: DiscoverPlayerModalProps) {
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
@@ -70,6 +72,13 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
     };
   }, [item, mode, lyrics]);
 
+  useEffect(() => {
+    if (!expanded) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [expanded]);
+
   if (!item) return null;
 
   const isTmdbTv = item.id.startsWith("tmdb-tv-");
@@ -78,19 +87,23 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
   const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
   const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
 
+  const isYouTube = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
+  let youtubeLink = "";
+  try { const u = new URL(item.watchUrl); if (["youtube.com","www.youtube.com","youtu.be"].includes(u.hostname) && u.protocol === "https:") youtubeLink = u.href; } catch {}
   const activeEmbedUrl = isTmdbTv
     ? `https://vidsrc.to/embed/tv/${tmdbTvId}/${season}/${episode}`
     : item.embedUrl;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 md:p-6 backdrop-blur-md"
+      role="dialog" aria-modal="true" aria-label={`Player: ${item.title}`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 md:p-6"
       style={{ display: expanded ? undefined : "none" }}
       aria-hidden={!expanded}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl overflow-hidden rounded-xl border border-white/15 bg-zinc-950 shadow-2xl"
+        className="relative h-[100dvh] md:h-auto md:max-h-[94dvh] w-full max-w-6xl overflow-y-auto bg-zinc-950 md:rounded-xl md:border md:border-white/15 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -98,7 +111,7 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                {item.format}
+                {isLiveTv ? "LIVE TV" : isAnilist ? "ANIME" : isTmdbTv ? "SERIES" : item.id.startsWith("tmdb-movie-") ? "FILM" : item.kind === "playlist" ? "PLAYLIST" : hasLyrics ? "MUSIC" : "VIDEO"}
               </span>
               <span className="text-xs text-zinc-400">{item.durationLabel}</span>
             </div>
@@ -119,17 +132,18 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
             </button>}
             <button
               type="button"
-              onClick={onClose}
+              onClick={onMinimize}
               aria-label="Minimize player"
               className="rounded-md bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
             >
-              ✕
+              −
             </button>
+            <button type="button" onClick={onClose} aria-label="Close player" className="rounded-md bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20">✕</button>
           </div>
         </div>
 
         {/* Body */}
-        {mode === "video" ? (
+        <div style={{display:mode === "video" ? undefined : "none"}}>
           <>
             {isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
@@ -150,57 +164,16 @@ export function DiscoverPlayerModal({ item, onClose, expanded }: DiscoverPlayerM
                 title={item.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
                 className="h-full w-full border-0"
               />
             </div>}
 
-            {isTmdbTv && (
-              <div className="border-t border-white/10 bg-zinc-900/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {isTmdbTv && (
-                    <label className="flex items-center gap-1.5 text-xs text-zinc-300">
-                      <span>Season</span>
-                      <select
-                        value={season}
-                        onChange={(e) => {
-                          setSeason(Number(e.target.value));
-                          setEpisode(1);
-                        }}
-                        className="rounded bg-zinc-800 border border-white/15 px-2 py-1 text-xs text-white"
-                      >
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <option key={s} value={s}>
-                            S{s}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    <span className="text-xs text-zinc-400 mr-1">Episodes:</span>
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((ep) => (
-                      <button
-                        key={ep}
-                        type="button"
-                        onClick={() => setEpisode(ep)}
-                        className={`rounded px-2.5 py-1 text-xs font-semibold transition ${
-                          episode === ep
-                            ? "bg-[#e50914] text-white"
-                            : "bg-white/10 text-zinc-300 hover:bg-white/20"
-                        }`}
-                      >
-                        E{ep}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-
-              </div>
-            )}
+            {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>{setSeason(n);setEpisode(1)}} onEpisode={setEpisode}/>}
+            {!isAnilist && !isLiveTv && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><span>Subtitles, audio and quality are in the player’s controls when available.</span>{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
-        ) : (
+        </div>
+        {mode === "lyrics" && (
           <div className="grid gap-6 p-6 md:grid-cols-[220px_1fr] max-h-[70vh] overflow-y-auto">
             <div className="space-y-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
