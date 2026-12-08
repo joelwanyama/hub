@@ -77,8 +77,8 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Pro
     kind: type === "movie" ? "film" : "series",
     title: (item.title as string) || (item.name as string) || "Untitled",
     subtitle: type === "movie" ? "Trending Film" : "Trending Series",
-    posterUrl: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
-    backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w780${item.backdrop_path}` : "",
+    posterUrl: item.poster_path ? `https://image.tmdb.org/t/p/w780${item.poster_path}` : "",
+    backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path}` : "",
     trailerEmbedUrl:
       type === "movie"
         ? `https://vidsrc.to/embed/movie/${item.id}`

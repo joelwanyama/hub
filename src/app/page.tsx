@@ -63,15 +63,15 @@ export default function HomePage() {
     let playlists: YouTubeEntry[] = [];
     let libraryFailed = false;
     try {
-      const response = await fetch("/api/youtube/library", {cache:"no-store"});
-      if (response.ok) {
+      const response = activeProfile.isKids ? null : await fetch("/api/youtube/library", {cache:"no-store",headers:{"x-hub-profile":activeProfile.id}});
+      if (response?.ok) {
         const library = await response.json();
         connected = !!library.connected;
         likes = Array.isArray(library.likes?.items) ? library.likes.items : [];
         subscriptions = Array.isArray(library.subscriptions?.items) ? library.subscriptions.items : [];
         playlists = Array.isArray(library.playlists?.items) ? library.playlists.items : [];
         libraryFailed = !!(library.likes?.error && library.subscriptions?.error && library.playlists?.error);
-      } else if (response.status !== 401) libraryFailed = true;
+      } else if (response && response.status !== 401) libraryFailed = true;
     } catch { libraryFailed = true; }
     if (requestVersion.current !== version) return;
     setYoutubeStatus(libraryFailed ? "unavailable" : connected ? "connected" : "disconnected");
@@ -98,7 +98,7 @@ export default function HomePage() {
       const results = await Promise.all(
         queries.map(async (entry) => {
           const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(entry.q)}&format=${entry.format}`
+            `/api/discover?q=${encodeURIComponent(entry.q)}&format=${entry.format}&private=1`
           );
           const data = await res.json();
           const rawItems = Array.isArray(data.items) ? (data.items as DiscoverItem[]) : [];

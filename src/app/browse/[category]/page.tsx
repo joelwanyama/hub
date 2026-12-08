@@ -37,6 +37,8 @@ export default function BrowseCategoryPage() {
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
+  const [ytSeed,setYtSeed]=useState("");
+  useEffect(()=>{setYtSeed("");if(activeProfile.isKids||!["music","mixes","podcasts","playlists"].includes(category))return;const c=new AbortController();fetch("/api/youtube/library",{cache:"no-store",signal:c.signal,headers:{"x-hub-profile":activeProfile.id}}).then(r=>r.ok?r.json():null).then(data=>{if(c.signal.aborted||!data)return;const names=[...(data.subscriptions?.items||[]).map((x:{snippet?:{title?:string}})=>x.snippet?.title),...(data.likes?.items||[]).map((x:{snippet?:{channelTitle?:string}})=>x.snippet?.channelTitle)];const name=names.find((x:unknown)=>typeof x==="string"&&x.trim().length>1&&x.length<70);setYtSeed(name||"")}).catch(()=>{});return()=>c.abort()},[activeProfile.id,activeProfile.isKids,category]);
   const [tasteVersion, setTasteVersion] = useState(0);
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
@@ -69,15 +71,15 @@ export default function BrowseCategoryPage() {
 
     const personalizedQuery = debouncedFilter.trim()
       ? `${debouncedFilter.trim()} ${config.query}`
-      : useMyVibe && activeGenre && ["music","mixes","podcasts","playlists"].includes(category)
-      ? `${activeGenre} ${readTaste(activeProfile.id)?.artists?.slice(0,2).join(" ") || ""} ${config.query}`
+      : useMyVibe && (activeGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category)
+      ? `${ytSeed} ${activeGenre} ${readTaste(activeProfile.id)?.artists?.slice(0,1).join(" ") || ""} ${config.query}`
       : config.query;
 
     async function load() {
       try {
         if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts" || config!.slug === "playlists") {
           const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`
+            `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}&private=1`
           );
           const data = await res.json();
           if (!cancelled) {
@@ -123,7 +125,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed]);
 
   if (!config) {
     return (
@@ -150,7 +152,7 @@ export default function BrowseCategoryPage() {
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {tunedGenre && ["music","mixes","podcasts","playlists"].includes(category) && (
+          {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
               onClick={() => setUseMyVibe((v) => !v)}
@@ -160,7 +162,7 @@ export default function BrowseCategoryPage() {
                   : "border border-white/15 bg-white/5 text-zinc-300 hover:bg-white/15"
               }`}
             >
-              {useMyVibe ? `Tuned: ${tunedGenre} ✓` : `Use My Vibe (${tunedGenre})`}
+              {useMyVibe ? `Personalized${ytSeed ? ` · ${ytSeed}` : tunedGenre ? ` · ${tunedGenre}` : ""} ✓` : "Use personalized picks"}
             </button>
           )}
           {["music","mixes","podcasts","playlists"].includes(category) && <button onClick={()=>window.dispatchEvent(new Event("hub:edit-taste"))} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-zinc-300">Edit music taste</button>}

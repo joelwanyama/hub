@@ -333,6 +333,7 @@ function youtubeFilterParams(type:string, sort:string, duration:string):string {
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  const isPrivate = searchParams.get("private")==="1";
   const rawQuery = (searchParams.get("q") || "global music").trim().slice(0,160);
   const token = searchParams.get("continuation") || "";
   if(token && (token.length>5000 || !/^[A-Za-z0-9_=%-]+$/.test(token))) return NextResponse.json({error:"Invalid continuation",items:[]},{status:400});
@@ -359,7 +360,7 @@ export async function GET(req: NextRequest) {
     } else {
       const sp=youtubeFilterParams(type==='all'&&format==='playlist'?'playlist':type,sort,duration);
       const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}${sp ? `&sp=${encodeURIComponent(sp)}` : ""}`;
-      res=await fetch(url,{headers:{"User-Agent":USER_AGENT,"Accept-Language":"en-US,en;q=0.9"},next:{revalidate:300},signal:AbortSignal.timeout(15000)});
+      res=await fetch(url,{headers:{"User-Agent":USER_AGENT,"Accept-Language":"en-US,en;q=0.9"},...(isPrivate ? {cache:"no-store" as const} : {next:{revalidate:300}}),signal:AbortSignal.timeout(15000)});
     }
     if (!res.ok) {
       return NextResponse.json(
@@ -385,7 +386,7 @@ export async function GET(req: NextRequest) {
       count: items.length,
       items: type==='video' ? items.filter(i=>i.kind==='video') : type==='playlist' ? items.filter(i=>i.kind==='playlist') : items,
       continuation: continuationOf(initialData),
-    });
+    },isPrivate?{headers:{"Cache-Control":"no-store"}}:undefined);
   } catch (err) {
     return NextResponse.json(
       { items: [], query: rawQuery, error: err instanceof Error ? err.message : "Unknown error" },
