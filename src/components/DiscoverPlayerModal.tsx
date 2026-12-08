@@ -7,6 +7,7 @@ import { SaveButton } from "./SaveButton";
 import { AnimeYouTubeResults } from "./AnimeYouTubeResults";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 import { LiveTvPlayer } from "./LiveTvPlayer";
+import { useHub } from "@/lib/store";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -16,6 +17,7 @@ interface DiscoverPlayerModalProps {
 }
 
 export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: DiscoverPlayerModalProps) {
+  const { activeProfile } = useHub();
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
@@ -36,8 +38,15 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     setMode("video");
     setLyrics(null);
 
-    setSeason(1); setEpisode(1); setPlayerAttempt(0);
-  }, [item?.id]);
+    let savedSeason = 1, savedEpisode = 1;
+    if (item.id.startsWith("tmdb-tv-") || item.id.startsWith("tmdb-anime-")) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(`hub_episode_v1_${activeProfile.id}_${item.id}`) || "null");
+        if (Number.isInteger(saved?.season) && saved.season >= 1 && saved.season <= 999 && Number.isInteger(saved?.episode) && saved.episode >= 1 && saved.episode <= 10000) { savedSeason = saved.season; savedEpisode = saved.episode; }
+      } catch { /* Storage can be unavailable or corrupted. */ }
+    }
+    setSeason(savedSeason); setEpisode(savedEpisode); setPlayerAttempt(0);
+  }, [item?.id, activeProfile.id]);
 
   useEffect(() => {
     if (!item) return;
@@ -88,15 +97,21 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
 
   if (!item) return null;
 
-  const isTmdbTv = item.id.startsWith("tmdb-tv-");
+  const isTmdbAnime = item.id.startsWith("tmdb-anime-");
+  const isTmdbTv = item.id.startsWith("tmdb-tv-") || isTmdbAnime;
   const isAnilist = item.id.startsWith("anilist-");
   const isLiveTv = item.id.startsWith("livetv-");
   const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
-  const tmdbTvId = isTmdbTv ? item.id.replace("tmdb-tv-", "") : "";
+  const tmdbTvId = isTmdbTv ? item.id.replace(/^tmdb-(?:tv|anime)-/, "") : "";
 
+  const isCinema = isTmdbTv || item.id.startsWith("tmdb-movie-") || isAnilist;
   const isYouTube = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
   let youtubeLink = "";
   try { const u = new URL(item.watchUrl); if (["youtube.com","www.youtube.com","youtu.be"].includes(u.hostname) && u.protocol === "https:") youtubeLink = u.href; } catch {}
+  const rememberEpisode = (nextSeason:number, nextEpisode:number) => {
+    try { localStorage.setItem(`hub_episode_v1_${activeProfile.id}_${item.id}`, JSON.stringify({season:nextSeason, episode:nextEpisode})); } catch { /* Playback still works without storage. */ }
+    setSeason(nextSeason); setEpisode(nextEpisode);
+  };
   const activeEmbedUrl = isTmdbTv
     ? `https://vidsrc.to/embed/tv/${tmdbTvId}/${season}/${episode}`
     : item.embedUrl;
@@ -114,24 +129,24 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative overflow-hidden border-b border-white/10 bg-zinc-900">
-          {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30" />}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/45" />
-          <div className="relative flex min-h-28 items-end justify-between gap-3 px-4 py-4 md:min-h-36 md:px-7 md:py-6">
+        <div className={`relative overflow-hidden border-b border-white/10 ${isCinema ? "bg-zinc-950" : isLiveTv ? "bg-zinc-900" : "bg-[#111019]"}`}>
+          {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${isCinema ? "object-center opacity-65" : "opacity-35"}`} />}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black via-black/70 to-black/30" /><div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-black/10 to-black/30" />
+          <div className={`relative flex items-end justify-between gap-3 px-4 py-5 md:px-7 md:py-7 ${isCinema ? "min-h-44 md:min-h-60" : "min-h-28 md:min-h-36"}`}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                {isLiveTv ? "LIVE TV" : isAnilist ? "ANIME" : isTmdbTv ? "SERIES" : item.id.startsWith("tmdb-movie-") ? "FILM" : item.kind === "playlist" ? "PLAYLIST" : hasLyrics ? "MUSIC" : "VIDEO"}
+                {isLiveTv ? "LIVE TV" : (isAnilist || isTmdbAnime) ? "ANIME" : isTmdbTv ? "SERIES" : item.id.startsWith("tmdb-movie-") ? "FILM" : item.kind === "playlist" ? "PLAYLIST" : hasLyrics ? "MUSIC" : "VIDEO"}
               </span>
               <span className="text-xs text-zinc-400">{item.durationLabel}</span>
             </div>
-            <h3 className="mt-2 line-clamp-2 text-xl font-extrabold tracking-tight text-white md:text-3xl">
+            <h3 className={`mt-2 line-clamp-2 font-extrabold tracking-tight text-white drop-shadow-lg ${isCinema ? "text-3xl md:text-5xl" : "text-xl md:text-3xl"}`}>
               {item.title}
             </h3>
-            <p className="truncate text-xs text-zinc-400">{item.creator}</p>
+            <p className="mt-1 line-clamp-2 max-w-2xl text-xs text-zinc-200 md:text-sm">{item.creator}</p>{isTmdbTv && <p className="mt-2 text-xs font-semibold text-white/80">Season {season} · Episode {episode}</p>}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex max-w-[42%] shrink-0 flex-wrap items-center justify-end gap-2">
             <SaveButton item={item} variant="pill" />
             {hasLyrics && <button
               type="button"
@@ -182,7 +197,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
               />
             </div>}
 
-            {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>{setSeason(n);setEpisode(1)}} onEpisode={setEpisode}/>}
+            {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>rememberEpisode(n,1)} onEpisode={n=>rememberEpisode(season,n)}/>}
             {!isAnilist && !isLiveTv && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><span>Subtitles, audio and quality are in the player’s controls when available.</span>{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>

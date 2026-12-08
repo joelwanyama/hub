@@ -88,6 +88,28 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Pro
   }));
 }
 
+// Metadata fallback only: TMDB's Japanese TV animation is not a complete anime catalogue.
+async function fetchTmdbAnime(filter: string): Promise<EntertainmentItem[]> {
+  const key=process.env.TMDB_API_KEY;
+  if (!key) return [];
+  const genres: Record<string,string> = {Action:'10759', Fantasy:'10765', 'Sci-Fi':'10765'};
+  const isGenre=['Action','Fantasy','Romance','Sci-Fi','Slice of Life'].includes(filter);
+  // Avoid presenting an unrelated genre as an exact match.
+  if (isGenre && !genres[filter]) return [];
+  const params=new URLSearchParams({api_key:key,with_genres:genres[filter]?`16,${genres[filter]}`:'16',with_origin_country:'JP',sort_by:'popularity.desc',include_adult:'false'});
+  const endpoint=filter && !isGenre?'search/tv':'discover/tv';
+  if(endpoint==='search/tv') params.set('query',filter);
+  const response=await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`,{next:{revalidate:1800},signal:AbortSignal.timeout(10000)});
+  if(!response.ok) return [];
+  const data=await response.json();
+  const results=Array.isArray(data.results)?data.results:[];
+  return results.filter((x:{genre_ids?:number[];origin_country?:string[]})=>endpoint!=='search/tv'||(x.genre_ids?.includes(16)&&x.origin_country?.includes('JP'))).slice(0,24).map((item:Record<string,unknown>)=>({
+    id:`tmdb-anime-${item.id}`,kind:'anime',title:(item.name as string)||'Anime',subtitle:'Japanese animation · TV',
+    posterUrl:item.poster_path?`https://image.tmdb.org/t/p/w780${item.poster_path}`:'',backdropUrl:item.backdrop_path?`https://image.tmdb.org/t/p/w1280${item.backdrop_path}`:'',
+    trailerEmbedUrl:`https://vidsrc.to/embed/tv/${item.id}/1/1`,year:null,score:typeof item.vote_average==='number'?`${Math.round(item.vote_average*10)}%`:null,
+  }));
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const category = searchParams.get("category") || "anime";
@@ -95,8 +117,13 @@ export async function GET(req: NextRequest) {
   const filter=(searchParams.get('filter')||'').trim().slice(0,80);
   const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
-    const items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter);
-    return NextResponse.json({ category, source: "anilist", items });
+    let items:EntertainmentItem[]=[];
+    try { items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter); } catch { /* Try the separate metadata fallback below. */ }
+    if(items.length) return NextResponse.json({ category, source: "anilist", items });
+    try {
+      const fallback=await fetchTmdbAnime(filter);
+      return NextResponse.json({ category, source: fallback.length?'tmdb-anime-fallback':'none', items:fallback, note:'AniList is unavailable or returned no results. Showing available Japanese TV animation from TMDB where possible.' });
+    } catch { return NextResponse.json({category,source:'none',items:[],note:'Anime metadata is temporarily unavailable.'}); }
   }
 
   const type = category === "films" ? "movie" : "tv";
