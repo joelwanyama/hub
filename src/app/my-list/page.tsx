@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { MY_LIST_CHANGED_EVENT, getSavedList, toggleSavedList } from "@/lib/myList";
+import { categoryOf } from "@/lib/history";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
 export default function MyListPage() {
@@ -46,8 +47,8 @@ export default function MyListPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.map((item) => (
+        <div className="space-y-9">{Array.from(new Set(items.map(categoryOf))).sort().map(group => <section key={group}><h2 className="text-lg font-bold text-white mb-3">{group}</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {items.filter(item => categoryOf(item) === group).map((item) => (
             <div
               key={item.id}
               className="group rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a]"
@@ -55,9 +56,7 @@ export default function MyListPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (item.id.startsWith("sports-")) {
-                    try { const url = new URL(item.watchUrl); if (url.origin === "https://www.camel1.tv" && url.pathname.startsWith("/football/match-")) window.open(url.href, "_blank", "noopener,noreferrer"); } catch { /* invalid stored URL */ }
-                  } else playItem(item, items);
+                  playItem(item, items);
                 }}
                 className="w-full text-left"
               >
@@ -89,7 +88,7 @@ export default function MyListPage() {
               </div>
             </div>
           ))}
-        </div>
+        </div></section>)}</div>
       )}
     </div>
   );

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 const COUNTRIES = new Set(['ug','ke','tz','rw','za','ng','gh','us','gb','ca','in','fr','de','es','br','jp','au','ae']);
 const CATEGORIES = new Set(['news','sports','movies','series','entertainment','music','kids','documentary','general','education','culture','religious','business','travel','comedy','science','animation']);
 export async function GET(req:NextRequest){
- const country=req.nextUrl.searchParams.get('country') || 'ug';const category=req.nextUrl.searchParams.get('category') || 'all';
+ const country=req.nextUrl.searchParams.get('country') || 'world';const category=req.nextUrl.searchParams.get('category') || 'all';
  if(country!=='world'&&!COUNTRIES.has(country))return NextResponse.json({error:'Invalid country'},{status:400});
  if(category!=='all'&&!CATEGORIES.has(category))return NextResponse.json({error:'Invalid category'},{status:400});
  const path=country==='world' ? category==='all'?'index.m3u':`categories/${category}.m3u` : `countries/${country}.m3u`;

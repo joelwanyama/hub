@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
+import { HomeCategories } from "@/components/HomeCategories";
 import { BannerAdSlot } from "@/components/BannerAdSlot";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import { SpotifyTasteModal, type UserTaste } from "@/components/SpotifyTasteModal";
@@ -45,9 +46,9 @@ export default function HomePage() {
     ]
       .filter(Boolean)
       .join(" ")
-      .trim() || "afrobeats hits";
+      .trim() || "global music hits";
 
-    const secondaryGenre = t.genres[0] || "afrobeats";
+    const secondaryGenre = t.genres[0] || "global music";
 
     type YouTubeEntry = {id?:string; snippet?:{title?:string; channelTitle?:string; thumbnails?:{medium?:{url?:string}; default?:{url?:string}}}; status?:{privacyStatus?:string}};
     let connected = false;
@@ -131,8 +132,8 @@ export default function HomePage() {
       // ignore
     }
     const defaultTaste: UserTaste = {
-      genres: ["Afrobeats", "DJ Mixes"],
-      artists: ["Burna Boy", "Tems"],
+      genres: ["Pop"],
+      artists: [],
     };
     setTaste(defaultTaste);
     loadFeed(defaultTaste);
@@ -152,7 +153,7 @@ export default function HomePage() {
   const heroItem = rows[0]?.items[0] ?? null;
 
   return (
-    <div className="pb-12">
+    <HomeCategories><div className="pb-12">
       {/* Full-bleed Cinema Hero Billboard */}
       <section className="relative w-full overflow-hidden select-none min-h-[72dvh] md:min-h-[80dvh] flex items-end bg-[#0b0b0f]">
         {heroItem ? (
@@ -342,6 +343,6 @@ export default function HomePage() {
         onSave={handleSaveTaste}
         onClose={() => setShowOnboarding(false)}
       />
-    </div>
+    </div></HomeCategories>
   );
 }

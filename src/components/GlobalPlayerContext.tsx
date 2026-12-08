@@ -1,6 +1,8 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useHub } from "@/lib/store";
+import { recordHistory } from "@/lib/history";
 import type { DiscoverItem } from "@/app/api/discover/route";
 
 interface GlobalPlayerContextValue {
@@ -16,24 +18,29 @@ interface GlobalPlayerContextValue {
 const GlobalPlayerContext = createContext<GlobalPlayerContextValue | null>(null);
 
 export function GlobalPlayerProvider({ children }: { children: React.ReactNode }) {
+  const { activeProfile } = useHub();
   const [currentItem, setCurrentItem] = useState<DiscoverItem | null>(null);
   const [queue, setQueue] = useState<DiscoverItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const playItem = useCallback((item: DiscoverItem, queueList?: DiscoverItem[]) => {
+    recordHistory(activeProfile.id, item);
+    if (item.id.startsWith("sports-")) { window.location.href = "/matches"; return; }
     setCurrentItem(item);
     if (queueList && queueList.length > 0) {
       setQueue(queueList);
     }
     setIsExpanded(true);
-  }, []);
+  }, [activeProfile.id]);
 
   const playNext = useCallback(() => {
     if (!currentItem || queue.length === 0) return;
     const idx = queue.findIndex((q) => q.id === currentItem.id);
     const next = queue[(idx + 1) % queue.length];
-    if (next) setCurrentItem(next);
-  }, [currentItem, queue]);
+    if (next) { recordHistory(activeProfile.id, next); setCurrentItem(next); }
+  }, [currentItem, queue, activeProfile.id]);
+
+  useEffect(() => { setCurrentItem(null); setIsExpanded(false); setQueue([]); }, [activeProfile.id]);
 
   const closePlayer = useCallback(() => {
     setCurrentItem(null);

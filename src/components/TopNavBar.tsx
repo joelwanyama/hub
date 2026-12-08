@@ -9,10 +9,12 @@ import {
   List,
   MagnifyingGlass,
   PencilSimple,
-  Users,
   X,
 } from "@phosphor-icons/react";
 import { useHub } from "@/lib/store";
+import { historyFor, HISTORY_EVENT } from "@/lib/history";
+import type { DiscoverItem } from "@/app/api/discover/route";
+import { useGlobalPlayer } from "./GlobalPlayerContext";
 import { HubMark } from "./HubMark";
 
 const NAV_ITEMS = [
@@ -32,38 +34,14 @@ const NAV_ITEMS = [
   { label: "YouTube Library", href: "/youtube-library" },
 ];
 
-const NOTIFICATIONS = [
-  {
-    id: "n1",
-    titleId: "orbital-sector-09",
-    title: "New Season Arriving",
-    body: "Orbital Sector 09 Season 2 is streaming in 4K Spatial.",
-    time: "2h ago",
-    thumb: "/artwork/hero-solaris.jpg",
-  },
-  {
-    id: "n2",
-    titleId: "rain-district",
-    title: "Continue Rain District",
-    body: "Resume Episode 1 right from the docklands sequence.",
-    time: "1d ago",
-    thumb: "/artwork/hero-rain-district.jpg",
-  },
-  {
-    id: "n3",
-    titleId: "after-the-rain-rift",
-    title: "Now in Top 10",
-    body: "After the Rain: Rift climbed into today's Top 10.",
-    time: "3d ago",
-    thumb: "/artwork/art-savanna-storm.jpg",
-  },
-];
-
 export function TopNavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { profiles, activeProfile, switchProfile, openDetailModal } = useHub();
+  const { profiles, activeProfile, switchProfile } = useHub();
+  const { playItem } = useGlobalPlayer();
+  const [recent, setRecent] = useState<DiscoverItem[]>([]);
+  useEffect(() => { const refresh=()=>setRecent(historyFor(activeProfile.id)); refresh(); window.addEventListener(HISTORY_EVENT,refresh); return()=>window.removeEventListener(HISTORY_EVENT,refresh); }, [activeProfile.id]);
 
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -257,7 +235,7 @@ export function TopNavBar() {
               className="relative p-1.5 rounded-md text-[#f4f4f7] hover:bg-[#1d1e26] transition-colors"
             >
               <Bell size={20} weight="bold" />
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#c81824]" />
+
             </button>
 
             {notifOpen && (
@@ -266,31 +244,11 @@ export function TopNavBar() {
                   <span className="text-xs font-semibold uppercase tracking-wider text-[#a6a9b8]">
                     Notifications
                   </span>
-                  <span className="text-xs text-[#a6a9b8]">3 new</span>
+                  <span className="text-xs text-[#a6a9b8]">Recent activity</span>
                 </div>
                 <div className="divide-y divide-[#2a2b36]">
-                  {NOTIFICATIONS.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        setNotifOpen(false);
-                        openDetailModal(n.titleId);
-                      }}
-                      className="w-full px-3.5 py-3 flex items-start gap-3 text-left hover:bg-[#1d1e26] transition-colors"
-                    >
-                      <img
-                        src={n.thumb}
-                        alt=""
-                        className="w-16 h-9 rounded object-cover shrink-0 border border-[#2a2b36]"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#f4f4f7] truncate">{n.title}</p>
-                        <p className="text-xs text-[#a6a9b8] line-clamp-2 mt-0.5">{n.body}</p>
-                        <p className="text-[11px] text-[#a6a9b8] mt-1">{n.time}</p>
-                      </div>
-                    </button>
-                  ))}
+                  {recent.length ? recent.slice(0,5).map((item) => <button key={item.id} onClick={()=>{setNotifOpen(false);playItem(item)}} className="w-full px-4 py-3 text-left hover:bg-zinc-800"><p className="text-xs text-zinc-400">Recently opened</p><p className="text-sm font-semibold truncate">{item.title}</p></button>) : <p className="p-4 text-sm text-zinc-400">No recent Hub activity yet.</p>}
+                  <Link href="/history" onClick={()=>setNotifOpen(false)} className="block p-4 text-xs underline text-zinc-300">View history</Link>
                 </div>
               </div>
             )}
@@ -372,14 +330,9 @@ export function TopNavBar() {
                     <PencilSimple size={16} />
                     <span>Manage Profiles</span>
                   </Link>
-                  <Link
-                    href="/profiles"
-                    onClick={() => setProfileOpen(false)}
-                    className="w-full px-2.5 py-2 rounded-md flex items-center gap-2.5 text-sm text-[#a6a9b8] hover:bg-[#1d1e26] hover:text-[#f4f4f7] transition-colors"
-                  >
-                    <Users size={16} />
-                    <span>Switch Screen</span>
-                  </Link>
+                  <Link href="/history" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">Recently opened</Link>
+                  <Link href="/my-list" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">My List</Link>
+                  <Link href="/install" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">Install Hub</Link>
                 </div>
               </div>
             )}
