@@ -23,7 +23,7 @@ The user updated Cloudflare D1 permissions. Created a dedicated `hub-notificatio
 
 The scheduler handles up to ten subscriptions per minute in round-robin order; delivery latency rises as the subscriber base grows. Cloudflare free-tier CPU, subrequest and D1 limits need monitoring, and a queue plus a licensed, stable sports feed are needed for scale. Camel data is scrape-dependent; start times, scoring and match IDs are not guaranteed. Metadata release dates are not a guarantee of regional streaming availability. First observations establish a baseline rather than reporting unverified past changes.
 
-Tested with a simulated score change and mocked push-service response: encrypted message construction, state comparison, deduplication, origin and endpoint validation, registration/unsubscription, service worker display and click routing. A headless Chromium push subscription returned permission denied, so real push delivery with Hub closed is **not yet verified**. Ask the user to install the PWA, enable closed-app alerts and use Send a test alert, then close Hub and test again when possible.
+Tested with a simulated score change and mocked push-service response: encrypted message construction, state comparison, deduplication, origin and endpoint validation, registration/unsubscription, service worker display and click routing. A headless Chromium push subscription returned permission denied, so real push delivery with Hub closed is **not yet verified**. Ask the user to install the PWA, enable closed-app alerts and choose Send a test alert, then close Hub. The test is queued at least 20 seconds later and processed by the scheduler, allowing a real closed-app test.
 
 ## Sources
 
