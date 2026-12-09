@@ -33,7 +33,6 @@ export default function BrowseCategoryPage() {
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [animeNote, setAnimeNote] = useState("");
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
@@ -93,7 +92,6 @@ export default function BrowseCategoryPage() {
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(animeRes.items) ? animeRes.items : []);
-            setAnimeNote(typeof animeRes.note === "string" ? animeRes.note : "");
             setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
           }
         } else if (config!.slug === "series" || config!.slug === "new-popular") {
@@ -180,7 +178,6 @@ export default function BrowseCategoryPage() {
       <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
       {ready&&enabled.youtube&&<YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/>}
       {ready&&enabled.featured&&<>
-      {category === "anime" && animeNote && <p role="status" className="mt-4 text-xs text-zinc-400">{animeNote}</p>}
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
         <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Featured topics">

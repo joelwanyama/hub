@@ -188,15 +188,15 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
+                <details className="mt-3 rounded-lg border border-white/10 p-3"><summary className="cursor-pointer text-sm font-semibold">More options</summary>
                 <AnimeYouTubeResults title={item.title} />
-                <p className="text-sm text-zinc-300">Watch episodes with the listed providers. Availability, subtitles and subscription requirements vary by region.</p>
-                {!animeSources ? <p className="mt-4 text-sm text-zinc-400">Loading sources…</p> : <>
+                {!animeSources ? <p className="mt-4 text-sm text-zinc-400">Loading…</p> : <>
                   {animeSources.error && <p className="mt-4 text-sm text-amber-400">{animeSources.error}</p>}
                   {!!animeSources.links?.length && <div className="mt-4 flex flex-wrap gap-2">{animeSources.links.map((link, i) => <a key={i} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-3 py-2 text-sm">Watch on {link.site} ↗</a>)}</div>}
                   {!!animeSources.episodes?.length && <div className="mt-5"><h4 className="font-bold">Available episode links</h4><div className="mt-2 grid gap-2">{animeSources.episodes.map((ep,i) => <a key={i} href={ep.url} target="_blank" rel="noopener noreferrer" className="rounded bg-zinc-900 px-3 py-2 text-sm hover:bg-zinc-800">{ep.title} · {ep.site} ↗</a>)}</div></div>}
-                  {!animeSources.links?.length && !animeSources.episodes?.length && <p className="mt-4 text-sm text-zinc-400">No episode provider links were supplied by AniList for this title.</p>}
+
                   {animeSources.trailer && <a href={animeSources.trailer} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm underline">Watch trailer on YouTube ↗</a>}
-                </>}
+                </>}</details>
               </div>
             ) : <div ref={frameRef} className="aspect-video w-full bg-black">
               {(!isYouTube || expanded) && <iframe
