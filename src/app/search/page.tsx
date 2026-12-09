@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import type { DiscoverFormat, DiscoverItem } from "@/app/api/discover/route";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
@@ -20,15 +21,19 @@ function SearchResultsInner() {
   const { playItem } = useGlobalPlayer();
   const q = searchParams.get("q")?.trim() || "";
   const format = (searchParams.get("format") || "all") as DiscoverFormat;
+  const scope = ["films","series","anime"].includes(searchParams.get("scope") || "") ? searchParams.get("scope")! : "";
+  const [featured, setFeatured] = useState<EntertainmentItem[]>([]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!q) {
-      setItems([]);
+      setItems([]); setFeatured([]);
       return;
     }
     let cancelled = false;
+    setFeatured([]);
+    if (scope) fetch(`/api/entertainment?category=${scope}&filter=${encodeURIComponent(q)}`).then(r=>r.json()).then(d=>{if(!cancelled)setFeatured(Array.isArray(d.items)?d.items:[])}).catch(()=>{});
     setLoading(true);
     fetch(`/api/discover?q=${encodeURIComponent(q)}&format=${encodeURIComponent(format)}`)
       .then((r) => r.json())
@@ -46,7 +51,7 @@ function SearchResultsInner() {
     return () => {
       cancelled = true;
     };
-  }, [q, format]);
+  }, [q, format, scope]);
 
   const setFormat = (nextFormat: DiscoverFormat) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -77,6 +82,8 @@ function SearchResultsInner() {
         ))}
       </div>
 
+      {scope && featured.length>0 && <section className="mb-8"><h2 className="mb-3 text-lg font-bold">{scope === 'films' ? 'Films' : scope === 'series' ? 'Series' : 'Anime'}</h2><div className="flex gap-3 overflow-x-auto pb-3">{featured.filter(x=>x.trailerEmbedUrl).map(x=><button key={x.id} onClick={()=>playItem({id:x.id,kind:'video',format:'video',title:x.title,creator:x.subtitle,thumbnailUrl:x.backdropUrl||x.posterUrl,durationLabel:x.score||'',viewCount:'',embedUrl:x.trailerEmbedUrl!,watchUrl:x.trailerEmbedUrl!})} className="w-36 shrink-0 text-left rounded-lg overflow-hidden bg-zinc-900">{x.posterUrl && <img src={x.posterUrl} alt="" className="aspect-[2/3] w-full object-cover"/>}<span className="block p-2 text-sm font-semibold">{x.title}</span></button>)}</div></section>}
+      {scope && <h2 className="mb-3 text-lg font-bold">More videos</h2>}
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (

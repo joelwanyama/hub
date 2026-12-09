@@ -9,6 +9,7 @@ import { DiscoverPlayerModal } from "./DiscoverPlayerModal";
 
 export function MiniPlayerBar() {
   const [showUpNext,setShowUpNext]=useState(false);
+  const [media,setMedia]=useState({supported:false,paused:true});
   const pathname=usePathname();
   const {activeProfile}=useHub();
   const showQuickNav=!activeProfile.isKids&&!pathname.startsWith("/watch")&&!pathname.startsWith("/profiles");
@@ -16,6 +17,7 @@ export function MiniPlayerBar() {
     useGlobalPlayer();
 
   useEffect(()=>setShowUpNext(false),[currentItem?.id]);
+  useEffect(()=>{const onState=(e:Event)=>setMedia((e as CustomEvent).detail);window.addEventListener('hub:media-state',onState);window.dispatchEvent(new Event('hub:media-query'));return()=>window.removeEventListener('hub:media-state',onState)},[currentItem?.id,isExpanded]);
   if (!currentItem) return null;
   const related=queue.filter(i=>i.id!==currentItem.id).slice(0,12);
   let watchLink: string | null = null;
@@ -49,11 +51,11 @@ export function MiniPlayerBar() {
               className="flex items-center gap-3 min-w-0 text-left"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              {currentItem.thumbnailUrl ? <img
                 src={currentItem.thumbnailUrl}
                 alt={currentItem.title}
                 className="h-10 w-16 shrink-0 rounded object-cover border border-white/10"
-              />
+              /> : <div className="h-10 w-16 shrink-0 rounded bg-zinc-800"/>}
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-white">
                   {currentItem.title}
@@ -66,6 +68,7 @@ export function MiniPlayerBar() {
 
             <div className="flex items-center gap-2 shrink-0">
               {watchLink && <Link href={watchLink} className="hidden sm:inline-block rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10">Open watch page</Link>}
+              {media.supported && <button type="button" aria-label={media.paused?'Play':'Pause'} onClick={()=>window.dispatchEvent(new Event('hub:media-toggle'))} className="rounded-full bg-white px-3 py-2 text-xs font-bold text-black">{media.paused?'▶':'Ⅱ'}</button>}
               <button type="button" onClick={()=>setShowUpNext(v=>!v)} aria-expanded={showUpNext} className="rounded-md bg-white/10 px-2 py-1.5 text-xs font-semibold">Up next</button>
               <button
                 type="button"

@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { useHub } from "@/lib/store";
 import { historyFor, HISTORY_EVENT } from "@/lib/history";
+import { getSavedList } from "@/lib/myList";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { useGlobalPlayer } from "./GlobalPlayerContext";
 import { HubMark } from "./HubMark";
@@ -41,10 +42,13 @@ export function TopNavBar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
+  const [updates,setUpdates]=useState<{id:string;title:string;date:string;kind:string;episode:{season:number;number:number;name:string}|null}[]>([]);
+  useEffect(()=>{if(!notifOpen)return;const saved=getSavedList(activeProfile.id);const ids=saved.map(i=>i.id).filter(id=>/^tmdb-(movie|tv|anime)-\d+$/.test(id)).slice(0,12);if(!ids.length){setUpdates([]);return}const controller=new AbortController();fetch('/api/updates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids}),signal:controller.signal}).then(r=>r.json()).then(d=>{if(!controller.signal.aborted)setUpdates(Array.isArray(d.updates)?d.updates:[])}).catch(()=>{});return()=>controller.abort()},[notifOpen,activeProfile.id]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchScope = useRef("");
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -97,7 +101,9 @@ export function TopNavBar() {
     setQuery(value);
     const trimmed = value.trim();
     if (trimmed.length > 0) {
-      router.replace(`/search?q=${encodeURIComponent(value)}`);
+      const scope = pathname === "/search" ? (searchParams.get("scope") || searchScope.current) : (pathname.match(/^\/browse\/(films|series|anime)/)?.[1] || "");
+      searchScope.current = scope;
+      router.replace(`/search?q=${encodeURIComponent(value)}${scope ? `&scope=${encodeURIComponent(scope)}` : ""}`);
     } else if (pathname === "/search") {
       router.replace("/search");
     }
@@ -105,6 +111,7 @@ export function TopNavBar() {
 
   const toggleSearch = () => {
     if (!searchOpen) {
+      searchScope.current = pathname === "/search" ? (searchParams.get("scope") || "") : (pathname.match(/^\/browse\/(films|series|anime)/)?.[1] || "");
       setSearchOpen(true);
       setNotifOpen(false);
       setProfileOpen(false);
@@ -234,15 +241,16 @@ export function TopNavBar() {
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-lg bg-[#14141a] border border-[#2a2b36] shadow-[0_20px_48px_rgba(0,0,0,0.72)] overflow-hidden z-50">
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg bg-[#14141a] border border-[#2a2b36] shadow-[0_20px_48px_rgba(0,0,0,0.72)] overflow-hidden z-50">
                 <div className="px-4 py-2.5 border-b border-[#2a2b36] flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-[#a6a9b8]">
                     Notifications
                   </span>
-                  <span className="text-xs text-[#a6a9b8]">Recent activity</span>
+                  <span className="text-xs text-zinc-400">My List</span>
                 </div>
                 <div className="divide-y divide-[#2a2b36]">
-                  {recent.length ? recent.slice(0,5).map((item) => <button key={item.id} onClick={()=>{setNotifOpen(false);playItem(item)}} className="w-full px-4 py-3 text-left hover:bg-zinc-800"><p className="text-xs text-zinc-400">Recently opened</p><p className="text-sm font-semibold truncate">{item.title}</p></button>) : <p className="p-4 text-sm text-zinc-400">No recent Hub activity yet.</p>}
+                  {updates.map(u=>{const saved=getSavedList(activeProfile.id).find(i=>i.id===u.id);const today=new Date().toISOString().slice(0,10);const status=u.date>today?'Upcoming':'Released';return <button key={u.id} onClick={()=>{if(saved){setNotifOpen(false);playItem(saved)}}} className="w-full px-4 py-3 text-left hover:bg-zinc-800"><p className="text-xs text-red-300">{u.episode?`${status} · S${u.episode.season} E${u.episode.number}`:status} · {u.date}</p><p className="truncate text-sm font-semibold">{u.title}</p></button>})}
+                  {recent.length ? recent.slice(0,3).map((item) => <button key={item.id} onClick={()=>{setNotifOpen(false);playItem(item)}} className="w-full px-4 py-3 text-left hover:bg-zinc-800"><p className="text-xs text-zinc-400">Recently opened</p><p className="text-sm font-semibold truncate">{item.title}</p></button>) : <p className="p-4 text-sm text-zinc-400">No recent Hub activity yet.</p>}
                   <Link href="/history" onClick={()=>setNotifOpen(false)} className="block p-4 text-xs underline text-zinc-300">View history</Link>
                 </div>
               </div>

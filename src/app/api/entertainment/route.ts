@@ -10,6 +10,7 @@ export interface EntertainmentItem {
   trailerEmbedUrl: string | null;
   year: number | null;
   score: string | null;
+  releaseDate?: string;
 }
 
 async function fetchAniListTrending(genre:string, search:string): Promise<EntertainmentItem[]> {
@@ -83,7 +84,8 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Pro
       type === "movie"
         ? `https://vidsrc.to/embed/movie/${item.id}`
         : `https://vidsrc.to/embed/tv/${item.id}/1/1`,
-    year: null,
+    year: typeof (type === "movie" ? item.release_date : item.first_air_date) === "string" ? Number(String(type === "movie" ? item.release_date : item.first_air_date).slice(0,4)) || null : null,
+    releaseDate: typeof (type === "movie" ? item.release_date : item.first_air_date) === "string" ? String(type === "movie" ? item.release_date : item.first_air_date) : '',
     score: typeof item.vote_average === "number" ? `${Math.round(item.vote_average * 10)}%` : null,
   }));
 }

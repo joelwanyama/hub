@@ -252,6 +252,7 @@ export default function BrowseCategoryPage() {
                         loading="lazy"
                         className="h-full w-full object-cover transition group-hover:scale-105"
                       />
+                      {item.releaseDate && item.releaseDate > new Date().toISOString().slice(0,10) && <span className="absolute top-2 left-2 rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-bold text-white">UPCOMING</span>}
                       {item.score && (
                         <span className="absolute top-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
                           {item.score}
@@ -260,7 +261,7 @@ export default function BrowseCategoryPage() {
                     </div>
                     <div className="p-2.5">
                       <p className="truncate text-xs font-bold text-white">{item.title}</p>
-                      <p className="truncate text-[11px] text-zinc-400">{item.subtitle}</p>
+                      <p className="truncate text-[11px] text-zinc-400">{item.subtitle}{item.year ? ` · ${item.year}` : ""}</p>
                     </div>
                   </div>
                 ))}

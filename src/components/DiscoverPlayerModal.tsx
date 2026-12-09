@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { SeriesEpisodes } from "./SeriesEpisodes";
 import { SaveButton } from "./SaveButton";
@@ -8,6 +8,7 @@ import { AnimeYouTubeResults } from "./AnimeYouTubeResults";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 import { LiveTvPlayer } from "./LiveTvPlayer";
 import { useHub } from "@/lib/store";
+import { OpenFilmPlayer } from "./OpenFilmPlayer";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -18,6 +19,8 @@ interface DiscoverPlayerModalProps {
 
 export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: DiscoverPlayerModalProps) {
   const { activeProfile } = useHub();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [fullScreenError, setFullScreenError] = useState("");
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
@@ -101,16 +104,26 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const isTmdbTv = item.id.startsWith("tmdb-tv-") || isTmdbAnime;
   const isAnilist = item.id.startsWith("anilist-");
   const isLiveTv = item.id.startsWith("livetv-");
+  const isOpenFilm = item.id === "open-film-big-buck-bunny";
   const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
   const tmdbTvId = isTmdbTv ? item.id.replace(/^tmdb-(?:tv|anime)-/, "") : "";
 
-  const isCinema = isTmdbTv || item.id.startsWith("tmdb-movie-") || isAnilist;
+  const isCinema = isOpenFilm || isTmdbTv || item.id.startsWith("tmdb-movie-") || isAnilist;
   const isYouTube = /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
   let youtubeLink = "";
   try { const u = new URL(item.watchUrl); if (["youtube.com","www.youtube.com","youtu.be"].includes(u.hostname) && u.protocol === "https:") youtubeLink = u.href; } catch {}
   const rememberEpisode = (nextSeason:number, nextEpisode:number) => {
     try { localStorage.setItem(`hub_episode_v1_${activeProfile.id}_${item.id}`, JSON.stringify({season:nextSeason, episode:nextEpisode})); } catch { /* Playback still works without storage. */ }
     setSeason(nextSeason); setEpisode(nextEpisode);
+  };
+  const enterFullScreen = async () => {
+    try {
+      if (!frameRef.current?.requestFullscreen) throw new Error('unsupported');
+      await frameRef.current.requestFullscreen();
+      const orientation = screen.orientation as ScreenOrientation & {lock?: (mode:string)=>Promise<void>};
+      if (orientation?.lock) orientation.lock('landscape').catch(()=>{});
+      setFullScreenError('');
+    } catch { setFullScreenError('Full screen is unavailable here. Try the player’s own full-screen control.'); }
   };
   const activeEmbedUrl = isTmdbTv
     ? `https://vidsrc.to/embed/tv/${tmdbTvId}/${season}/${episode}`
@@ -136,7 +149,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                {isLiveTv ? "LIVE TV" : (isAnilist || isTmdbAnime) ? "ANIME" : isTmdbTv ? "SERIES" : item.id.startsWith("tmdb-movie-") ? "FILM" : item.kind === "playlist" ? "PLAYLIST" : hasLyrics ? "MUSIC" : "VIDEO"}
+                {isLiveTv ? "LIVE TV" : (isAnilist || isTmdbAnime) ? "ANIME" : isTmdbTv ? "SERIES" : (isOpenFilm || item.id.startsWith("tmdb-movie-")) ? "FILM" : item.kind === "playlist" ? "PLAYLIST" : hasLyrics ? "MUSIC" : "VIDEO"}
               </span>
               <span className="text-xs text-zinc-400">{item.durationLabel}</span>
             </div>
@@ -172,7 +185,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         <div style={{display:mode === "video" ? undefined : "none"}}>
           <>
             {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live channels control their broadcasts and may include ads." : isYouTube ? "YouTube controls playback and may show ads; Hub cannot remove them." : "Third-party playback may include ads or redirects. Hub does not control them."}</p>}
-            {isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
+            {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
                 <AnimeYouTubeResults title={item.title} />
@@ -185,8 +198,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
                   {animeSources.trailer && <a href={animeSources.trailer} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm underline">Watch trailer on YouTube ↗</a>}
                 </>}
               </div>
-            ) : <div className="aspect-video w-full bg-black">
-              <iframe
+            ) : <div ref={frameRef} className="aspect-video w-full bg-black">
+              {(!isYouTube || expanded) && <iframe
                 key={`${item.id}-${season}-${episode}-${playerAttempt}`}
                 src={activeEmbedUrl}
                 title={item.title}
@@ -194,11 +207,11 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="h-full w-full border-0"
-              />
+              />}
             </div>}
 
             {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>rememberEpisode(n,1)} onEpisode={n=>rememberEpisode(season,n)}/>}
-            {!isAnilist && !isLiveTv && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><span>Subtitles, audio and quality are in the player’s controls when available.</span>{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
+            {!isAnilist && !isLiveTv && !isOpenFilm && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><button type="button" onClick={enterFullScreen} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Full screen</button>{fullScreenError && <span role="status">{fullScreenError}</span>}{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
         {mode === "lyrics" && (
