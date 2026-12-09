@@ -4,6 +4,8 @@ import { useHub } from '@/lib/store';
 import { recordHistory } from '@/lib/history';
 import { SaveButton } from '@/components/SaveButton';
 import type { DiscoverItem } from '@/app/api/discover/route';
+import {readSportsFollows,toggleSportsFollow,SPORTS_FOLLOWS_EVENT,type SportsFollows} from '@/lib/sportsFollows';
+import Link from 'next/link';
 
 type Match = {id:string; home:string; away:string; league:string; status:string; score:string|null; sourceDate:string|null; url:string; group:'live'|'upcoming'};
 type Tab = 'all'|'live'|'upcoming';
@@ -11,6 +13,8 @@ type Tab = 'all'|'live'|'upcoming';
 export default function SportsPage() {
  const {activeProfile}=useHub();
  const [matches,setMatches]=useState<Match[]>([]);
+ const [follows,setFollows]=useState<SportsFollows>({matches:[],leagues:[]});
+ useEffect(()=>{const refresh=()=>setFollows(readSportsFollows(activeProfile.id));refresh();window.addEventListener(SPORTS_FOLLOWS_EVENT,refresh);return()=>window.removeEventListener(SPORTS_FOLLOWS_EVENT,refresh)},[activeProfile.id]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
  const [selected,setSelected]=useState<Match|null>(null);
@@ -39,7 +43,8 @@ export default function SportsPage() {
  const upcomingCount=matches.filter(x=>x.group==='upcoming').length;
  const saved:DiscoverItem|null=selected?{id:`sports-${selected.id}`,kind:'video',format:'video',title:`${selected.home} vs ${selected.away}`,creator:selected.league,thumbnailUrl:'',durationLabel:selected.status,viewCount:'',embedUrl:selected.url,watchUrl:selected.url}:null;
  return <main className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-32 pb-16 mx-auto max-w-[1600px]">
-  <div className="mb-8"><p className="text-xs font-bold text-red-400 uppercase tracking-[.2em]">Hub Sports · Football</p><h1 className="mt-2 text-3xl md:text-4xl font-extrabold">Your match centre</h1><p className="mt-3 text-sm text-zinc-400 max-w-2xl">Browse live scores and upcoming fixtures, grouped by competition. Audience ranking and reliable match-to-channel schedules are not available yet.</p></div>
+  <div className="mb-8"><p className="text-xs font-bold text-red-400 uppercase tracking-[.2em]">Hub Sports · Football</p><h1 className="mt-2 text-3xl md:text-4xl font-extrabold">Your match centre</h1><p className="mt-3 text-sm text-zinc-400 max-w-2xl">Follow matches and competitions for updates.</p></div>
+  <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-zinc-300"><span>{follows.matches.length} matches · {follows.leagues.length} competitions followed</span><Link href="/settings" className="underline">Alert settings</Link></div>
   <div className="rounded-xl border border-white/10 bg-[#15151c] p-4 md:p-5">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Match status">
       {([{id:'all',label:'All',count:matches.length},{id:'live',label:'Live',count:liveCount},{id:'upcoming',label:'Upcoming',count:upcomingCount}] as const).map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab===t.id?'bg-white text-black':'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{t.label} <span className="ml-1 opacity-60">{t.count}</span></button>)}
@@ -55,8 +60,8 @@ export default function SportsPage() {
     {!groups.length ? <div className="mt-8 rounded-xl border border-white/10 p-8 text-center text-sm text-zinc-400">No matches for these filters. Try another team or competition.</div> : groups.map(section=><section key={section.group} className="mt-9">
       <div className="flex items-center gap-3"><h2 className="text-xl font-bold">{section.group==='live'?'Live matches':'Upcoming fixtures'}</h2><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${section.group==='live'?'bg-red-600/20 text-red-300':'bg-white/10 text-zinc-300'}`}>{section.leagues.reduce((n,l)=>n+l.items.length,0)}</span></div>
       <div className="mt-4 space-y-4">{section.leagues.map(({league,items})=><div key={league} className="overflow-hidden rounded-xl border border-white/10 bg-[#15151c]">
-        <div className="flex items-center justify-between border-b border-white/10 bg-white/[.03] px-4 py-3"><h3 className="text-sm font-bold text-zinc-100">{league}</h3><span className="text-xs text-zinc-500">{items.length} {items.length===1?'match':'matches'}</span></div>
-        <div className="divide-y divide-white/5">{items.map(m=><button type="button" key={m.id} onClick={()=>{setSelected(m);recordHistory(activeProfile.id,{id:`sports-${m.id}`,kind:'video',format:'video',title:`${m.home} vs ${m.away}`,creator:m.league,thumbnailUrl:'',durationLabel:m.status,viewCount:'',embedUrl:m.url,watchUrl:m.url})}} className="grid w-full grid-cols-[1fr_auto] items-center gap-4 px-4 py-4 text-left transition hover:bg-white/5"><div className="min-w-0"><p className="font-semibold text-sm sm:text-base">{m.home} <span className="px-1 text-zinc-600">vs</span> {m.away}</p><p className="mt-1 text-xs text-zinc-500">{m.group==='upcoming'?(m.sourceDate?`Source date: ${m.sourceDate}`:'Time on Camel'):m.status}</p></div><div className="text-right"><span className={m.group==='live'?'text-sm font-bold text-white':'text-xs text-zinc-400'}>{m.score || 'Details'}</span><span className="ml-2 text-zinc-600">›</span></div></button>)}</div>
+        <div className="flex items-center justify-between border-b border-white/10 bg-white/[.03] px-4 py-3"><h3 className="text-sm font-bold text-zinc-100">{league}</h3><button type="button" aria-label={`${follows.leagues.includes(league)?'Unfollow':'Follow'} ${league}`} aria-pressed={follows.leagues.includes(league)} onClick={()=>toggleSportsFollow(activeProfile.id,'leagues',league)} className={`rounded-full px-3 py-1.5 text-xs font-bold ${follows.leagues.includes(league)?'bg-white text-black':'bg-white/10 text-white'}`}>{follows.leagues.includes(league)?'✓ Following':'+ Follow'}</button></div>
+        <div className="divide-y divide-white/5">{items.map(m=><div key={m.id} className="flex items-center hover:bg-white/5"><button type="button" onClick={()=>{setSelected(m);recordHistory(activeProfile.id,{id:`sports-${m.id}`,kind:'video',format:'video',title:`${m.home} vs ${m.away}`,creator:m.league,thumbnailUrl:'',durationLabel:m.status,viewCount:'',embedUrl:m.url,watchUrl:m.url})}} className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-4 px-4 py-4 text-left"><div className="min-w-0"><p className="font-semibold text-sm sm:text-base">{m.home} <span className="px-1 text-zinc-600">vs</span> {m.away}</p><p className="mt-1 text-xs text-zinc-500">{m.group==='upcoming'?(m.sourceDate?m.sourceDate:'Upcoming'):m.status}</p></div><span className={m.group==='live'?'text-sm font-bold text-white':'text-xs text-zinc-400'}>{m.score || 'Details'}</span></button><button type="button" aria-label={`${follows.matches.includes(m.id)?'Unfollow':'Follow'} ${m.home} vs ${m.away}`} aria-pressed={follows.matches.includes(m.id)} onClick={()=>toggleSportsFollow(activeProfile.id,'matches',m.id)} className={`mr-4 rounded-full px-3 py-2 text-xs font-semibold ${follows.matches.includes(m.id)?'bg-white text-black':'bg-white/10 text-white'}`}>{follows.matches.includes(m.id)?'✓':'+'}</button></div>)}</div>
       </div>)}</div>
     </section>)}
   </>}

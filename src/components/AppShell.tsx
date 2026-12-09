@@ -14,6 +14,7 @@ import { TopNavBar } from "./TopNavBar";
 import { DetailModal } from "./DetailModal";
 import { PwaProvider } from "./PwaProvider";
 import { ContentNotifications } from "./ContentNotifications";
+import { SportsNotifications } from "./SportsNotifications";
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -53,6 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <GlobalPlayerProvider>
         <ShellFrame>{children}</ShellFrame>
         <ContentNotifications />
+        <SportsNotifications />
         <MiniPlayerBar />
         <MusicOnboarding />
       </GlobalPlayerProvider>
