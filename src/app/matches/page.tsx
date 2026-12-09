@@ -13,6 +13,8 @@ type Tab = 'all'|'live'|'upcoming';
 export default function SportsPage() {
  const {activeProfile}=useHub();
  const [matches,setMatches]=useState<Match[]>([]);
+ const [pushSyncError,setPushSyncError]=useState(false);
+ useEffect(()=>{const handle=(e:Event)=>setPushSyncError(!(e as CustomEvent).detail);window.addEventListener('hub:push-sync',handle);return()=>window.removeEventListener('hub:push-sync',handle)},[]);
  const [follows,setFollows]=useState<SportsFollows>({matches:[],leagues:[]});
  useEffect(()=>{const refresh=()=>setFollows(readSportsFollows(activeProfile.id));refresh();window.addEventListener(SPORTS_FOLLOWS_EVENT,refresh);return()=>window.removeEventListener(SPORTS_FOLLOWS_EVENT,refresh)},[activeProfile.id]);
  const [loading,setLoading]=useState(true);
@@ -45,6 +47,7 @@ export default function SportsPage() {
  return <main className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-32 pb-16 mx-auto max-w-[1600px]">
   <div className="mb-8"><p className="text-xs font-bold text-red-400 uppercase tracking-[.2em]">Hub Sports · Football</p><h1 className="mt-2 text-3xl md:text-4xl font-extrabold">Your match centre</h1><p className="mt-3 text-sm text-zinc-400 max-w-2xl">Follow matches and competitions for updates.</p></div>
   <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-zinc-300"><span>{follows.matches.length} matches · {follows.leagues.length} competitions followed</span><Link href="/settings" className="underline">Alert settings</Link></div>
+  {pushSyncError && <p role="status" className="mb-3 text-sm text-amber-300">Couldn’t update alerts yet. Hub will retry.</p>}
   <div className="rounded-xl border border-white/10 bg-[#15151c] p-4 md:p-5">
     <div className="flex flex-wrap gap-2" role="group" aria-label="Match status">
       {([{id:'all',label:'All',count:matches.length},{id:'live',label:'Live',count:liveCount},{id:'upcoming',label:'Upcoming',count:upcomingCount}] as const).map(t=><button key={t.id} type="button" aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab===t.id?'bg-white text-black':'bg-white/5 text-zinc-300 hover:bg-white/10'}`}>{t.label} <span className="ml-1 opacity-60">{t.count}</span></button>)}

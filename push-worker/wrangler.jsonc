@@ -1,0 +1,24 @@
+{
+  "name": "hub-notifications",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-28",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "VAPID_PUBLIC": "BPVqOLt5rhCZeirB3udXK7Jga17cCEGi86AjlmlxvN7Owwc1PGrE7THPfEgW9KTr9xlRT_64UnCThCSUoofPlN4"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hub-notifications",
+      "database_id": "a36faf80-e774-411b-bb55-9f7dacb4b396"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "keep_vars": true
+}

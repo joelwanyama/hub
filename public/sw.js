@@ -17,3 +17,7 @@ self.addEventListener('fetch',event=>{
   })());
  }
 });
+
+// Every received push produces a visible notification, including invalid payloads.
+self.addEventListener('push',event=>{event.waitUntil((async()=>{let data={};try{data=event.data?.json()||{}}catch{}const title=typeof data.title==='string'?data.title.slice(0,100):'Hub update';const body=typeof data.body==='string'?data.body.slice(0,200):'Open Hub to see your updates.';const url=['/matches','/my-list','/settings'].includes(data.url)?data.url:'/';await self.registration.showNotification(title,{body,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',data:{url}})})())});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const path=event.notification.data?.url||'/';const target=new URL(path,self.location.origin);if(target.origin!==self.location.origin)return;const clientsList=await self.clients.matchAll({type:'window',includeUncontrolled:true});const existing=clientsList.find(c=>new URL(c.url).origin===target.origin);if(existing){await existing.navigate(target.href);return existing.focus()}return self.clients.openWindow(target.href)})())});

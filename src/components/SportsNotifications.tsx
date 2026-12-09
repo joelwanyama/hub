@@ -5,7 +5,7 @@ import {readSportsFollows,SPORTS_FOLLOWS_EVENT} from '@/lib/sportsFollows';
 type Match={id:string;home:string;away:string;league:string;group:'live'|'upcoming';score:string|null};
 // Foreground-only fallback. Closed-app delivery needs a separate Web Push service.
 export function SportsNotifications(){const {activeProfile}=useHub();useEffect(()=>{let cancelled=false,busy=false;async function check(){
- if(busy||typeof Notification==='undefined'||Notification.permission!=='granted'||localStorage.getItem(`hub_content_alerts_${activeProfile.id}`)!=='1')return;
+ if(busy||localStorage.getItem('hub_push_active_v1')==='1'||typeof Notification==='undefined'||Notification.permission!=='granted'||localStorage.getItem(`hub_content_alerts_${activeProfile.id}`)!=='1')return;
  const follow=readSportsFollows(activeProfile.id);if(!follow.matches.length&&!follow.leagues.length)return;busy=true;
  try{const r=await fetch('/api/sports',{cache:'no-store'});if(!r.ok||cancelled)return;const d=await r.json();if(!Array.isArray(d.matches))return;const key=`hub_sports_seen_v1_${activeProfile.id}`;let seen:Record<string,{group:string;score:string|null}>={};try{seen=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{};
   const found=(d.matches as Match[]).filter(m=>m && typeof m.id==='string'&&(follow.matches.includes(m.id)||follow.leagues.includes(m.league))).slice(0,200);

@@ -12,6 +12,7 @@
     "cf:deploy": "opennextjs-cloudflare deploy --keep-vars"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "^1.0.2",
     "@phosphor-icons/react": "^2.1.7",
     "hls.js": "^1.7.4",
     "linkedom": "^0.18.15",

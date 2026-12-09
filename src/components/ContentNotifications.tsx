@@ -6,7 +6,7 @@ import {getSavedList} from '@/lib/myList';
 export function ContentNotifications(){
  const {activeProfile}=useHub();
  useEffect(()=>{let stopped=false;async function check(){
-  if(typeof Notification==='undefined'||Notification.permission!=='granted'||localStorage.getItem(`hub_content_alerts_${activeProfile.id}`)!=='1')return;
+  if(localStorage.getItem('hub_push_active_v1')==='1'||typeof Notification==='undefined'||Notification.permission!=='granted'||localStorage.getItem(`hub_content_alerts_${activeProfile.id}`)!=='1')return;
   const ids=getSavedList(activeProfile.id).map(i=>i.id).filter(id=>/^tmdb-(movie|tv|anime)-\d+$/.test(id)).slice(0,12);if(!ids.length)return;
   try{const r=await fetch('/api/updates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});if(!r.ok||stopped)return;const data=await r.json();const key=`hub_alert_seen_${activeProfile.id}`;let seen:string[]=[];try{const parsed=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(parsed))seen=parsed}catch{};
    for(const u of (data.updates||[])){const date=new Date(`${u.date}T12:00:00Z`).getTime(),delta=date-Date.now();const stamp=`${u.id}:${u.date}:${u.episode?.season||0}:${u.episode?.number||0}`;if(!Number.isFinite(date)||delta < -7*86400000||delta > 7*86400000||seen.includes(stamp))continue;
