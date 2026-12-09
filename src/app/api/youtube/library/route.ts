@@ -16,6 +16,16 @@ export async function GET(req: NextRequest) {
     const defs:Record<string,string>={playlists:'playlists?part=snippet,contentDetails,status&mine=true&maxResults=50',likes:'videos?part=snippet&myRating=like&maxResults=50',subscriptions:'subscriptions?part=snippet&mine=true&maxResults=50'};
     if(section){let endpoint=defs[section];
       if(section==='items'){const id=p.get('id')||'';if(!/^[\w-]{1,160}$/.test(id))return NextResponse.json({error:'Invalid playlist'},{status:400,headers:noStore});endpoint=`playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${encodeURIComponent(id)}`;}
+      if(section==='channelVideos'){
+        const id=p.get('id')||'';
+        if(!/^UC[\w-]{22}$/.test(id))return NextResponse.json({error:'Invalid channel'},{status:400,headers:noStore});
+        const channel=await get(`channels?part=contentDetails&id=${encodeURIComponent(id)}`);
+        if(channel.unauthorized)return NextResponse.json({connected:false,error:'Your YouTube session expired. Please connect again.'},{status:401,headers:noStore});
+        if(channel.error)return NextResponse.json({items:[],error:channel.error},{headers:noStore});
+        const uploads=channel.items[0]?.contentDetails?.relatedPlaylists?.uploads;
+        if(!uploads||! /^[\w-]{1,160}$/.test(uploads))return NextResponse.json({items:[],error:'This channel has no public uploads available.'},{headers:noStore});
+        endpoint=`playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${encodeURIComponent(uploads)}`;
+      }
       if(section==='search'){const q=(p.get('q')||'').trim().slice(0,100);if(!q)return NextResponse.json({error:'Missing search'},{status:400,headers:noStore});endpoint=`search?part=snippet&type=playlist&maxResults=20&q=${encodeURIComponent(q+' playlist mix')}`;}
       if(!endpoint)return NextResponse.json({error:'Invalid section'},{status:400,headers:noStore});
       const result=await get(endpoint+(page?`&pageToken=${encodeURIComponent(page)}`:''));if(result.unauthorized)return NextResponse.json({connected:false,error:'Your YouTube session expired. Please connect again.'},{status:401,headers:noStore});return NextResponse.json(result,{headers:noStore});
