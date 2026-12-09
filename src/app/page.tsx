@@ -38,16 +38,23 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [youtubeStatus, setYoutubeStatus] = useState<"disconnected" | "connected" | "unavailable">("disconnected");
   const requestVersion = useRef(0);
+  const lastFeedRefresh = useRef(0);
+  const musicVariation = useRef(0);
 
   const loadFeed = useCallback(async (t: UserTaste) => {
     const version = ++requestVersion.current;
+    lastFeedRefresh.current=Date.now();
     setLoading(true);
+    const now=new Date();const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+    const seed=Array.from(activeProfile.id).reduce((n,c)=>(n*31+c.charCodeAt(0))%997,0);
+    const mood=['new releases','live performances','popular songs','acoustic sessions','fresh tracks','music discoveries'][(day+seed+musicVariation.current)%6];
     const recentCreators = historyFor(activeProfile.id).filter(i => !/^(tmdb-|anilist-|sports-|livetv-|stem-|natgeo-|wrestling-|kids-)/.test(i.id)).map(i=>i.creator).filter(c=>c && c.length<70 && !/youtube/i.test(c));
     const primaryQuery = [
       t.customVibe,
       recentCreators[0] || "",
       t.artists.slice(0, 2).join(" "),
       t.genres.slice(0, 2).join(" "),
+      mood,
     ]
       .filter(Boolean)
       .join(" ")
@@ -146,6 +153,10 @@ export default function HomePage() {
 
   useEffect(()=>{const refresh=()=>{try{const saved=activeProfile.isKids?null:readTaste(activeProfile.id);if(saved){const t=saved;setTaste(t);loadFeed(t)}}catch{}};window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[loadFeed,activeProfile.id,activeProfile.isKids]);
 
+  useEffect(()=>{const refresh=()=>{if(document.visibilityState==='visible'&&Date.now()-lastFeedRefresh.current>=10*60*1000){const selected=activeProfile.isKids?null:readTaste(activeProfile.id);loadFeed(selected||{genres:['Pop'],artists:[]})}};const timer=window.setInterval(refresh,30*60*1000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[loadFeed,activeProfile.id,activeProfile.isKids]);
+
+  useEffect(()=>{const refresh=()=>{musicVariation.current++;const selected=activeProfile.isKids?null:readTaste(activeProfile.id);loadFeed(selected||{genres:['Pop'],artists:[]})};window.addEventListener('hub:refresh-music',refresh);return()=>window.removeEventListener('hub:refresh-music',refresh)},[loadFeed,activeProfile.id,activeProfile.isKids]);
+
   const handleSaveTaste = (newTaste: UserTaste) => {
     setTaste(newTaste);
     setShowOnboarding(false);
@@ -157,7 +168,9 @@ export default function HomePage() {
     loadFeed(newTaste);
   };
 
-  const heroItem = rows[0]?.items[0] ?? null;
+  const heroPool=rows.slice(0,3).flatMap(row=>row.items).filter(i=>!!i.thumbnailUrl);
+  const heroDay=Math.floor(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())/86400000);
+  const heroItem = heroPool.length ? heroPool[heroDay % Math.min(heroPool.length,12)] : null;
 
   return (
     <HomeCategories><div className="pb-12">

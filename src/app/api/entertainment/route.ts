@@ -13,10 +13,10 @@ export interface EntertainmentItem {
   releaseDate?: string;
 }
 
-async function fetchAniListTrending(genre:string, search:string): Promise<EntertainmentItem[]> {
+async function fetchAniListTrending(genre:string, search:string, page=1): Promise<EntertainmentItem[]> {
   const query = `
-    query($genre: String, $search: String) {
-      Page(page: 1, perPage: 30) {
+    query($genre: String, $search: String, $page: Int) {
+      Page(page: $page, perPage: 30) {
         media(type: ANIME, sort: TRENDING_DESC, genre: $genre, search: $search) {
           id
           title { english romaji }
@@ -34,7 +34,7 @@ async function fetchAniListTrending(genre:string, search:string): Promise<Entert
   const res = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query, variables: {genre:genre || null, search:search || null} }),
+    body: JSON.stringify({ query, variables: {genre:genre || null, search:search || null, page} }),
     next: { revalidate: 1800 },
   });
 
@@ -61,12 +61,17 @@ async function fetchAniListTrending(genre:string, search:string): Promise<Entert
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Promise<EntertainmentItem[]> {
+async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null): Promise<EntertainmentItem[]> {
   const apiKey = process.env.TMDB_API_KEY;
   if (!apiKey) return [];
 
   const params=new URLSearchParams({api_key:apiKey});
   let endpoint=`trending/${type}/week`;
+  if(homeCycle!==null&&!genre&&!search){
+    // Mix separate real catalog views and pages; these are not claims that every title is new.
+    const views=[{endpoint:`trending/${type}/day`,page:1},{endpoint:`trending/${type}/day`,page:2},{endpoint:`discover/${type}`,page:1},{endpoint:`discover/${type}`,page:2},{endpoint:`trending/${type}/week`,page:2},{endpoint:`discover/${type}`,page:3}];
+    const view=views[homeCycle];endpoint=view.endpoint;params.set('page',String(view.page));if(endpoint.startsWith('discover/')){params.set('sort_by','popularity.desc');params.set('include_adult','false')}
+  }
   if(search){endpoint=`search/${type}`;params.set('query',search);}
   else if(genre){endpoint=`discover/${type}`;params.set('with_genres',genre);params.set('sort_by','popularity.desc');}
   const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
@@ -91,14 +96,14 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string): Pro
 }
 
 // Metadata fallback only: TMDB's Japanese TV animation is not a complete anime catalogue.
-async function fetchTmdbAnime(filter: string): Promise<EntertainmentItem[]> {
+async function fetchTmdbAnime(filter: string, page=1): Promise<EntertainmentItem[]> {
   const key=process.env.TMDB_API_KEY;
   if (!key) return [];
   const genres: Record<string,string> = {Action:'10759', Fantasy:'10765', 'Sci-Fi':'10765'};
   const isGenre=['Action','Fantasy','Romance','Sci-Fi','Slice of Life'].includes(filter);
   // Avoid presenting an unrelated genre as an exact match.
   if (isGenre && !genres[filter]) return [];
-  const params=new URLSearchParams({api_key:key,with_genres:genres[filter]?`16,${genres[filter]}`:'16',with_origin_country:'JP',sort_by:'popularity.desc',include_adult:'false'});
+  const params=new URLSearchParams({api_key:key,with_genres:genres[filter]?`16,${genres[filter]}`:'16',with_origin_country:'JP',sort_by:'popularity.desc',include_adult:'false',page:String(page)});
   const endpoint=filter && !isGenre?'search/tv':'discover/tv';
   if(endpoint==='search/tv') params.set('query',filter);
   const response=await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`,{next:{revalidate:1800},signal:AbortSignal.timeout(10000)});
@@ -116,14 +121,16 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const category = searchParams.get("category") || "anime";
 
+  const rawCycle=searchParams.get('homeCycle');
+  const homeCycle=rawCycle!==null&&/^[0-5]$/.test(rawCycle)?Number(rawCycle):null;
   const filter=(searchParams.get('filter')||'').trim().slice(0,80);
   const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
     let items:EntertainmentItem[]=[];
-    try { items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter); } catch { /* Try the separate metadata fallback below. */ }
+    try { items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter, homeCycle===null?1:(homeCycle%3)+1); } catch { /* Try the separate metadata fallback below. */ }
     if(items.length) return NextResponse.json({ category, source: "anilist", items });
     try {
-      const fallback=await fetchTmdbAnime(filter);
+      const fallback=await fetchTmdbAnime(filter,homeCycle===null?1:(homeCycle%3)+1);
       return NextResponse.json({ category, source: fallback.length?'tmdb-anime-fallback':'none', items:fallback, note:'AniList is unavailable or returned no results. Showing available Japanese TV animation from TMDB where possible.' });
     } catch { return NextResponse.json({category,source:'none',items:[],note:'Anime metadata is temporarily unavailable.'}); }
   }
@@ -132,7 +139,7 @@ export async function GET(req: NextRequest) {
   const filmGenres:Record<string,string>={'Action':'28','Sci-Fi':'878','Thriller':'53','Comedy':'35','Animation':'16'};
   const tvGenres:Record<string,string>={'Crime & Mystery':'80','Drama':'18','Sci-Fi':'10765','Comedy':'35','Docuseries':'99'};
   const genres=type==='movie'?filmGenres:tvGenres;
-  const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter);
+  const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });
   }
