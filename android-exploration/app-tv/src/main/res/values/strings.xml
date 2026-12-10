@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Hub TV Research</string>
+    <string name="tv_eyebrow">HUB • TV RESEARCH PREVIEW</string>
+    <string name="tv_title">Hub for TV</string>
+    <string name="tv_description">Open the Cloudflare Hub preview in a browser available on this TV.</string>
+    <string name="tv_open_hub">Open Hub</string>
+    <string name="tv_open_hub_content_description">Open Hub in the browser installed on this TV</string>
+    <string name="tv_instructions">Use the remote D-pad to focus the button and Select to open it. Browser navigation and playback controls depend on the installed browser and Hub site.</string>
+    <string name="tv_privacy_note">The browser keeps its own privacy settings and site data. This preview does not include an ad blocker.</string>
+    <string name="tv_no_browser_title">No TV browser found</string>
+    <string name="tv_no_browser_message">Install or enable an HTTPS browser that supports TV remote navigation, then try again.</string>
+    <string name="tv_ok">OK</string>
+</resources>

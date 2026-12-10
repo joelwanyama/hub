@@ -1,58 +1,77 @@
-# Hub Android follow-up: findings and debug-build verification
+# Hub Android follow-up: findings and build verification
 
-**Status:** Follow-up to the lead's Android exploration. Phone-first; Android TV later. Cloudflare is the selected Hub origin for this test. Distribution is a private sideload. Camel1.tv browser/ad-blocking remains research-only. No production deployment or Hub web-app source change was made.
+**Updated:** 2026-10-27
 
-This file is on a follow-up branch based on `research/android-hub-browser` at `ea96cab89ca363775fe57a60ddbec274133d89bf`. The source APK project itself is unchanged; this commit adds review/build findings only.
+**Scope:** Phone-first Android work plus a separate, preliminary Android TV/Google TV launcher APK for private sideload testing. The Cloudflare Hub URL remains `https://hub-cloudflare.hub-2d4.workers.dev/`. Camel1.tv browser/ad-blocking remains research-only. No production deployment or Hub web-app source edit was made.
+
+## Branch and provenance status
+
+The earlier findings branch was pushed as `research/android-hub-browser-findings` at `83edde3cf8d1a4a71446fda2e78580cf80f1dd0a` (based on `research/android-hub-browser` at `ea96cab89ca363775fe57a60ddbec274133d89bf`). This workspace initially lacked the original `.git` history. For this continuation, GitHub authentication was completed, the remote branch was fetched, and the local branch was restored to that existing remote commit before applying the TV follow-up. This report describes the current source and build; the remote branch history is the source of truth for its commit state.
 
 ## Executive result
 
-The existing Java prototype builds successfully as a debug APK. It is a **launcher that opens Hub in Brave Custom Tabs**, not a native implementation of the Hub web app. It does not embed Brave, include an ad blocker, add native playback, or provide native notifications. Its APK signature and zip alignment verify, but it has **not** been installed or tested on a physical Android phone or emulator.
+Both Gradle modules now build successfully: the existing phone research app and a new, separate `app-tv` module. Both debug APKs pass APK alignment and signature verification, and both lint tasks complete with zero errors. A separate TV APK is available at `artifacts/Hub-TV-Research-debug.apk`.
 
-## What the prototype does
+The TV APK is a **remote-operable launcher to the Hub website**, not a native TV browser or streaming client. Its D-pad-focusable button attempts AndroidX Custom Tabs, then falls back to an HTTPS `ACTION_VIEW` browser intent. It includes no embedded WebView, ad blocker, native player, or ad-filtering logic. The actual TV browser/provider may lack Android TV compatibility or reliable remote navigation.
 
-- App ID `com.hub.experimental`, launcher label `Hub Research`, version `0.1-research` (version code 1), minimum SDK 26, compile/target SDK 35, Java 17.
-- The Hub button opens `https://hub-cloudflare.hub-2d4.workers.dev/` in an explicitly selected Brave Custom Tab. Brave must be installed and its Custom Tabs service available; the app does not silently fall back to another browser.
-- The Camel button is separate and confirmation-gated. It opens the third-party site in Brave; it does not inspect or filter requests. The warning states that ads/popups may remain.
-- There is no app-owned WebView, embedded Brave engine, `adblock-rust`, TWA, native media session/player, native push integration, login/session transfer, or browser-data migration.
+No Android TV, emulator, or phone runtime test was performed. The user does not currently have a TV available. A successful build and static APK checks do not establish that a browser launches, the screen is comfortable at 10 feet, remote navigation works in the browser, or Hub playback behaves on a TV.
 
-Android Custom Tabs run in the chosen browser and use browser-owned state. Brave settings/Shields remain under user/browser control. This is not an app-owned browser and does not attest that any specific request was blocked. Reference: [Android Custom Tabs](https://developer.android.com/develop/ui/views/layout/webapps/overview-of-android-custom-tabs).
+## Current phone research app
 
-## Local build and APK verification
+- Package `com.hub.experimental`, label `Hub Research`, version `0.1-research` / code 1, min SDK 26, target SDK 35, compile SDK 36, Java 17.
+- Its Hub button explicitly opens the Cloudflare URL in Brave Custom Tabs. Camel is separate and confirmation-gated. The phone app requires Brave and does not silently switch browsers.
+- It remains a launcher using browser-owned state; it does not embed Brave or own browser cookies, add ad blocking, provide native playback, or integrate native notifications.
+- AndroidX Browser is now 1.10.0. The rebuilt phone APK is `artifacts/Hub-Research-phone-debug-latest.apk`. The earlier `artifacts/Hub-Research-debug.apk` is an older build and predates the latest project changes.
+
+## Android TV gap review
+
+The earlier phone-only project lacked a Leanback launcher entry, TV banner, touchscreen-not-required declaration, and explicit remote-focus handling. The TV module adds the following:
+
+| TV requirement/gap | Current implementation | Verification limit |
+|---|---|---|
+| TV launcher discovery | Declares `android.software.leanback` as required and `CATEGORY_LEANBACK_LAUNCHER`; app-level TV banner supplied at 320×180 | Manifest statically inspected; launcher appearance not tested on a TV |
+| Touch-free operation | Declares touchscreen and fake-touch optional; one large, focusable “Open Hub” control requests initial focus | D-pad behavior is implemented in the launcher only; no physical remote test |
+| Hub navigation | Opens the confirmed Cloudflare URL through a Custom Tabs provider when available, otherwise an HTTPS browser intent; displays a recovery message if no handler exists | Provider selection, browser launch, back/return, and URL handling not runtime-tested |
+| TV usability | High-contrast, large-type layout; no hard-coded screen-orientation lock | No 10-foot viewing, resizing, accessibility, or device layout test |
+| TV playback and content controls | Uses the Hub web app in the external browser | Remote behavior, captions, playback, fullscreen/PiP, and browser/site compatibility depend on that browser and Hub; not verified |
+| Browser/ad filtering | None in this APK | Brave TV availability and TV-specific Custom Tabs/D-pad support remain unverified; do not advertise this as an ad blocker |
+
+The standard Android TV/Google TV target is provisional. Fire TV compatibility was not checked. TV quality guidance emphasizes Leanback discovery, banner art, touch-free remote navigation, and 10-foot usability ([TV app quality](https://developer.android.com/docs/quality-guidelines/tv-app-quality), [TV setup](https://developer.android.com/training/tv/get-started/create)).
+
+## Build and APK verification
 
 Build command, from `android-exploration/`:
 
 ```sh
-./gradlew --no-daemon assembleDebug
+./gradlew --no-daemon clean \
+  :app:assembleDebug :app-tv:assembleDebug \
+  :app:lintDebug :app-tv:lintDebug
 ```
 
-Environment used: JDK 17, Gradle wrapper 8.7, Android SDK 35. Result: `BUILD SUCCESSFUL`. `lintDebug` also completed with **0 errors and 4 warnings**:
+Environment: JDK 17, Gradle wrapper 8.13, Android Gradle Plugin 8.13.2, Android SDK platform 36, and Build Tools 35.0.0. The wrapper is now executable. The build completed successfully. The SDK tooling emitted a non-fatal SDK XML v4 compatibility warning; `TvMainActivity` also produced a Java compiler note about a deprecated API. These did not block either APK.
 
-1. `androidx.browser:browser:1.8.0` is behind the newer stable version detected by lint (`1.10.0`).
-2. `android:allowBackup` is deprecated on Android 12+; the prototype currently sets it to `false`.
-3. The launcher bitmap sits in a densityless `drawable` directory.
-4. The launcher artwork fills its square bounds; an adaptive icon/shape review is needed for a polished launcher experience.
+| Artifact | Package / version | SDK min / target / compile | Size | SHA-256 |
+|---|---|---|---:|---|
+| `artifacts/Hub-TV-Research-debug.apk` | `com.hub.experimental.tv` / `0.1-tv-research` (1) | 26 / 35 / 36 | 2,592,115 bytes | `f151252457c574e96c1378b31359cd5d196c40dcdd3d875957da6024a4c86a3c` |
+| `artifacts/Hub-Research-phone-debug-latest.apk` | `com.hub.experimental` / `0.1-research` (1) | 26 / 35 / 36 | 2,578,371 bytes | `55a250dd1d31d7fce5ece9d006dad66dc6b6035fce4c9466db9ab8cdb80e5e6a` |
 
-AGP additionally emitted a non-fatal warning that it understands SDK XML only through v3 while the installed SDK included v4 metadata. This did not stop the build, but Android Gradle Plugin and SDK tooling should be aligned before release.
+Both APKs pass `zipalign -c -p 4` and `apksigner verify`; APK Signature Scheme v2 is valid. The current debug certificate SHA-256 is `92996f5a3ef738b90829e098d80b8cdf98b9a0d26104d8c4400b46287dd779c6`. It is a debug certificate, not a release key. The TV package is separate from the phone app. Because the newly built phone APK uses a different debug certificate from the older phone APK (`e881779d95082ea832b121910fddbcd5c02c81d655c68ffe90de2227fe9c6a88`), Android may require uninstalling the older phone app before sideloading this new phone build.
 
-The built APK was aligned (`zipalign -c -p 4`) and verified by `apksigner`: v2 signature valid. APK metadata: `com.hub.experimental`, `Hub Research`, version `0.1-research`, min API 26, target API 35. Its SHA-256 is:
+Lint: phone module **0 errors, 2 warnings** (target API 35 is below compile SDK 36; Gradle 8.14.9 is available while the wrapper is pinned to 8.13). TV module **0 errors, 2 warnings** (same target-API warning; missing additional drawable density variants for the TV resource set). Target 35 is intentionally retained pending runtime compatibility testing; these are research/debug APKs, not Play submissions. The TV banner is supplied at the documented 320×180 size. Revisit target/API and density warnings during device QA.
 
-```text
-bf9591a450ca270bb3b29c2047afa0a47ce46b65c5d4632d280d50680fdbc005
-```
-
-The signer is a generated Android **debug** certificate (SHA-256 `e881779d95082ea832b121910fddbcd5c02c81d655c68ffe90de2227fe9c6a88`). It is not a production signing key and must not be used for Play distribution or production Digital Asset Links. The generated APK is in the shared workspace as `artifacts/Hub-Research-debug.apk`; it is intentionally **not committed** to this branch. `adb devices -l` found no connected device, so installation, Brave Custom Tab launch, navigation, rotation, playback, and Samsung launcher behavior remain unverified.
+Static APK metadata confirms the TV package, min/target SDK, required Leanback feature, optional touchscreen, banner reference, and `LEANBACK_LAUNCHER` category. `adb devices -l` listed no connected device. No APK installation or runtime test took place.
 
 ## Hub host, state, and TWA findings
 
-The prototype's Hub URI is the Cloudflare Worker above, which the user confirmed for the private test. The repository README still labels `https://hub-chi-dusky.vercel.app` as the live production URL. Read-only checks returned HTTP 200 from both roots and from the Vercel `manifest.webmanifest` and `sw.js`; this is a host/configuration inconsistency to reconcile before a release. Do not silently redirect the APK or deploy anything based on this review.
+The prototype's Hub URI is the Cloudflare Worker above, which the user confirmed for the private test. The repository README still labels `https://hub-chi-dusky.vercel.app` as the live production URL. Earlier read-only checks returned HTTP 200 from both roots and from the Vercel `manifest.webmanifest` and `sw.js`; this is a host/configuration inconsistency to reconcile before a release. Do not silently redirect the APK or deploy anything based on this review.
 
 `/.well-known/assetlinks.json` returned HTTP 404 on both the Cloudflare Worker and Vercel host. There is no verified TWA at either origin. A TWA would require Digital Asset Links on the chosen owned origin and the correct **release** signing-certificate fingerprint. The debug key is unsuitable. See the [TWA quick start](https://developer.android.com/develop/ui/views/layout/webapps/guide-trusted-web-activities-version2).
 
-The Worker, Vercel site, and Brave Custom Tab are different origin/browser contexts. Local profile state, cookies, and web-push subscriptions are origin-specific; this APK neither copies nor synchronizes them. Do not promise that a profile or logged-in session from a different browser or Hub origin will appear automatically.
+The Worker, Vercel site, and Brave Custom Tab are different origin/browser contexts. Local profile state, cookies, and web-push subscriptions are origin-specific; these APKs neither copy nor synchronize them. Do not promise that a profile or logged-in session from a different browser or Hub origin will appear automatically.
 
 ## Hub feature coverage and the remaining native gap
 
-The Hub source is a Next.js/React PWA. Its documented surfaces already include profile selection, Kids filtering, discovery/search, My List and history/Continue Watching, series/episode flows, captions, playback speed, chapters, intro skip, next-episode controls, Picture-in-Picture/fullscreen, Live TV/HLS, YouTube features, a service worker, and browser/PWA Web Push. Avoid rebuilding these in Android without identifying a measured gap. Existing browser/PWA features do not become native Android services just because this launcher opens the site.
+The Hub source is a Next.js/React PWA. Its documented surfaces already include profile selection, Kids filtering, discovery/search, My List and history/Continue Watching, series/episode flows, captions, playback speed, chapters, intro skip, next-episode controls, Picture-in-Picture/fullscreen, Live TV/HLS, YouTube features, a service worker, and browser/PWA Web Push. Avoid rebuilding these in Android without identifying a measured gap. Existing browser/PWA features do not become native Android services just because a launcher opens the site.
 
 Candidate phone-specific work for a later phase is reliable app/deep-link/back behavior; accessible and lifecycle-tested playback controls; native audio focus/media-session support if an app-owned player is justified; and offline playback only for content with verified download rights. These are recommendations, not implemented or tested features. Keep source selection, provider authorization, territory, DRM, and download rights distinct; an extractor or stream URL in another APK does not grant Hub rights to use it.
 
@@ -72,8 +91,10 @@ Keep Camel browser/ad-blocking as research-only for now. Do not claim complete a
 
 ## Before calling this release-ready
 
-1. Complete a physical-device test on the user's Samsung phone. Record model and Android version; check install, launcher icon, Brave availability, Custom Tab open/back/return, orientation, network error handling, Hub profile/session behavior, and playback. No device test has happened yet.
-2. Keep the Cloudflare Worker for the private test. Before a release, reconcile the repo README's Vercel label and decide whether `workers.dev` is the final public origin or a Cloudflare custom domain.
-3. Decide the production package ID, release key custody, update/signing path, icon, privacy disclosures, and current distribution requirements. Address lint/toolchain warnings and verify the current target-API rule if publishing in Play.
-4. If moving to TWA, establish Digital Asset Links on the chosen owned origin using the release certificate; do not use the debug signature. No TWA or server deployment was created in this review.
-5. Keep Camel out of any production release unless the user explicitly changes scope and a separate legal, technical, and policy review supports it.
+1. Install the TV APK on a real Android TV/Google TV device and test D-pad focus, launch, browser selection, back/return, text visibility at 10 feet, site navigation, and playback. The user has no TV available, so this remains pending.
+2. Test the phone APK on the user's Samsung phone. Record the exact model and Android version; check install, launcher icon, Brave availability, Custom Tab open/back/return, network errors, Hub profile/session behavior, and playback. Model/OS remain unknown.
+3. Keep the Cloudflare Worker for the private test. Before a release, reconcile the repo README's Vercel label and decide whether `workers.dev` is the final public origin or a Cloudflare custom domain.
+4. Restore authenticated Git access, fetch the existing `research/android-hub-browser-findings` branch, reconcile this workspace's uncommitted state, and only then claim or push the current TV changes on that branch.
+5. Decide the production package ID, release key custody, update/signing path, privacy disclosures, and current distribution requirements. Address target-API and tooling warnings after testing; verify the current Play target-API rule if distribution changes.
+6. If moving to TWA, establish Digital Asset Links on the chosen owned origin using the release certificate. No TWA or server deployment was created in this review.
+7. Keep Camel out of any production release unless the user explicitly changes scope and a separate legal, technical, and policy review supports it.
