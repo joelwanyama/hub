@@ -12,3 +12,5 @@ APK `/home/user/hub-android-research/Hub-Staging-test.apk`, SHA-256 `b4bc9ae0373
 
 ## Intro test update
 Version 0.3-staging (version code 2) adds an original Hub-branded, short silent launch intro before the verified Brave TWA. Build and lint pass; it is signed with the same staging key as version 1, so it is intended to update that app. APK SHA-256 is recorded in the delivery message. The intro, upgrade and TWA behavior have not been tested on a real device. Existing stage limitations still apply. Camel remains a third-party navigation and is not made into an embedded Brave instance; its browser UI or handoff can still appear.
+
+Version 0.4-staging (version code 3) replaces the basic launch screen with a dark, silent animated Hub mark, moving red light, wordmark and title. Sets dark window and Android 12+ system splash backgrounds to avoid the previous default grey; actual device startup/transition must still be checked. Respects Android's disabled animation setting. Build and lint pass; same test signing key, no runtime test or release claim.

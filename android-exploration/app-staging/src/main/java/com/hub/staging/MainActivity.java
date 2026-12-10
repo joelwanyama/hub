@@ -8,12 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.view.Gravity;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.animation.ValueAnimator;
 import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
@@ -35,7 +30,7 @@ public final class MainActivity extends Activity {
         client.warmup(0);
         CustomTabsSession session = client.newSession(null);
         if (session == null) { showError("Brave could not start a browser session."); return; }
-        long remaining = Math.max(0, 1400 - (android.os.SystemClock.elapsedRealtime() - introStarted));
+        long remaining = Math.max(0, (ValueAnimator.areAnimatorsEnabled() ? IntroView.DURATION : 0) - (android.os.SystemClock.elapsedRealtime() - introStarted));
         handler.postDelayed(() -> {
           if (isFinishing() || isDestroyed() || finished) return;
           try {
@@ -64,17 +59,8 @@ public final class MainActivity extends Activity {
   @Override protected void onResume(){ super.onResume(); if(inBackground && finished) finish(); inBackground=false; }
   @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if (bound) { unbindService(connection); bound=false; } super.onDestroy(); }
   private void showIntro() {
-    LinearLayout screen = new LinearLayout(this);
-    screen.setOrientation(LinearLayout.VERTICAL); screen.setGravity(Gravity.CENTER);
-    screen.setBackgroundColor(Color.rgb(11, 11, 15));
-    ImageView icon = new ImageView(this); icon.setImageResource(com.hub.staging.R.drawable.hub_icon);
-    int side = (int)(112 * getResources().getDisplayMetrics().density + .5f);
-    screen.addView(icon, new LinearLayout.LayoutParams(side, side));
-    TextView word = new TextView(this); word.setText("HUB"); word.setTextSize(30);
-    word.setTextColor(Color.WHITE); word.setLetterSpacing(.18f); word.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-    LinearLayout.LayoutParams label = new LinearLayout.LayoutParams(-2,-2); label.topMargin=(int)(12 * getResources().getDisplayMetrics().density + .5f);
-    screen.addView(word,label); setContentView(screen);
-    screen.setAlpha(0f); screen.animate().alpha(1f).setDuration(350).start();
+    getWindow().setBackgroundDrawableResource(android.R.color.black);
+    setContentView(new IntroView(this));
   }
   private void showError(String message) {
     if (finished || isFinishing()) return;
