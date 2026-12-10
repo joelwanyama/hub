@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <queries><package android:name="com.brave.browser"/><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent></queries>
+ <application android:label="Hub Staging" android:icon="@drawable/hub_icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/HubTheme">
+  <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
+  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+ </application>
+</manifest>
