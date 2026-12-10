@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.hub.staging'
     compileSdk 35
-    defaultConfig { applicationId 'com.hub.staging'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.2-staging' }
+    defaultConfig { applicationId 'com.hub.staging'; minSdk 26; targetSdk 35; versionCode 2; versionName '0.3-staging' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs { staging { storeFile file(System.getenv('HUB_STAGING_KEYSTORE') ?: '/nonexistent'); storePassword System.getenv('HUB_STAGING_KEYPASS'); keyAlias 'hub-staging'; keyPassword System.getenv('HUB_STAGING_KEYPASS') } }
     buildTypes { debug { signingConfig signingConfigs.staging } }
