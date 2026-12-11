@@ -1,0 +1,9 @@
+{
+  // Short-lived synthetic test gateway, default denied when PROBE_TOKEN is absent.
+  "name":"hub-sync-preview-binding-probe",
+  "main":"probe.mjs",
+  "compatibility_date":"2026-11-28",
+  "workers_dev":true,
+  "preview_urls":false,
+  "services":[{"binding":"FIXTURE_VAULT","service":"hub-sync-synthetic-fixture-vault"}]
+}

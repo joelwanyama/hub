@@ -1,0 +1,11 @@
+{
+  // PUBLIC SYNTHETIC TEST FIXTURES ONLY. Temporary Worker; never use for user data.
+  "name":"hub-sync-synthetic-fixture-vault",
+  "main":"../hosted-service.mjs",
+  "compatibility_date":"2026-11-28",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"SYNC_PREVIEW_MODE":"invitation-v1","SYNC_PREVIEW_ORIGIN":"https://preview.invalid","SYNC_PREVIEW_INVITE":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","SYNC_PREVIEW_GATEWAY_SECRET":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","SYNC_PREVIEW_ACCOUNTS":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "durable_objects":{"bindings":[{"name":"SYNC_PREVIEW_BUDGET_DO","class_name":"PreviewBudget"},{"name":"SYNC_PREVIEW_VAULT_DO","class_name":"SyncVault"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["PreviewBudget","SyncVault"]}]
+}

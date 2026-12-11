@@ -1,0 +1,9 @@
+{
+  // Temporary probe only. Secret PROBE_TOKEN must be installed after deploy; otherwise closed.
+  "name":"hub-sync-preview-binding-probe",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-11-28",
+  "workers_dev":true,
+  "preview_urls":false,
+  "services":[{"binding":"CLOSED_VAULT","service":"hub-sync-preview-closed"}]
+}
