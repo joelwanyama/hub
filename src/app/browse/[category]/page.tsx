@@ -44,13 +44,14 @@ export default function BrowseCategoryPage() {
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
+  const [releaseYear, setReleaseYear] = useState("");
   const [ytSeed,setYtSeed]=useState("");
   useEffect(()=>{setYtSeed("");if(activeProfile.isKids||!["music","mixes","podcasts","playlists"].includes(category))return;const c=new AbortController();fetch("/api/youtube/library",{cache:"no-store",signal:c.signal,headers:{"x-hub-profile":activeProfile.id}}).then(r=>r.ok?r.json():null).then(data=>{if(c.signal.aborted||!data)return;const names=[...(data.subscriptions?.items||[]).map((x:{snippet?:{title?:string}})=>x.snippet?.title),...(data.likes?.items||[]).map((x:{snippet?:{channelTitle?:string}})=>x.snippet?.channelTitle)];const name=names.find((x:unknown)=>typeof x==="string"&&x.trim().length>1&&x.length<70);setYtSeed(name||"")}).catch(()=>{});return()=>c.abort()},[activeProfile.id,activeProfile.isKids,category]);
   const [tasteVersion, setTasteVersion] = useState(0);
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
   const {enabled,toggle,ready}=useSources(`browse-${category}`);
-  useEffect(()=>{setCustomFilter("")},[category]);
+  useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "series" || config!.slug === "new-popular") {
           const [tvRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
+            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}${category === "series" && releaseYear ? `&year=${releaseYear}` : ""}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
             fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
           ]);
           if (!cancelled) {
@@ -115,7 +116,7 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "films") {
           const [filmRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
+            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}${releaseYear ? `&year=${releaseYear}` : ""}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
             fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
           ]);
           if (!cancelled) {
@@ -134,7 +135,7 @@ export default function BrowseCategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category]);
 
   if (!config) {
     return (
@@ -160,7 +161,7 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
+        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
@@ -182,7 +183,8 @@ export default function BrowseCategoryPage() {
             placeholder="Filter (e.g. 90s, Uganda, Lo-Fi)..."
             className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
           />
-        </div>{customFilter&&<button onClick={()=>setCustomFilter("")} className="mt-2 text-xs underline text-zinc-400">Clear filter</button>}</details>
+          {(category === "films" || category === "series") && <label className="flex items-center gap-2 text-xs text-zinc-300">{category === "films" ? "Release year" : "First aired"}<select aria-label={category === "films" ? "Release year" : "First aired year"} value={releaseYear} onChange={e=>setReleaseYear(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white"><option value="">Any year</option>{Array.from({length:new Date().getFullYear()+3-1888},(_,i)=>new Date().getFullYear()+2-i).map(year=><option key={year} value={year}>{year}</option>)}</select></label>}
+        </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube results.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>
       </div>
 
       <SourceControls enabled={enabled} toggle={toggle} label="Featured" />

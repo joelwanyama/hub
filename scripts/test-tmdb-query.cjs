@@ -1,0 +1,13 @@
+const fs=require('node:fs');const vm=require('node:vm');const assert=require('node:assert/strict');const ts=require('typescript');
+const source=fs.readFileSync('src/lib/tmdbQuery.ts','utf8');const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+const context={exports:{},URLSearchParams};vm.runInNewContext(code,context);const {parseReleaseYear,buildTmdbRequest}=context.exports;
+for(const value of [null,'','abcd','2023x','1887','2101','20'])assert.equal(parseReleaseYear(value),null);
+assert.equal(parseReleaseYear('2020'),2020);assert.equal(parseReleaseYear('1888'),1888);assert.equal(parseReleaseYear('2100'),2100);
+let q=buildTmdbRequest('movie','key','28','',null,2020);assert.equal(q.endpoint,'discover/movie');assert.equal(q.params.get('with_genres'),'28');assert.equal(q.params.get('primary_release_year'),'2020');assert.equal(q.params.get('include_adult'),'false');
+q=buildTmdbRequest('tv','key','','office',null,2005);assert.equal(q.endpoint,'search/tv');assert.equal(q.params.get('first_air_date_year'),'2005');assert.equal(q.params.get('query'),'office');assert.equal(q.params.has('primary_release_year'),false);
+q=buildTmdbRequest('movie','key','','office',null,2005);assert.equal(q.endpoint,'search/movie');assert.equal(q.params.get('year'),'2005');
+q=buildTmdbRequest('tv','key','','',null,2022);assert.equal(q.endpoint,'discover/tv');assert.equal(q.params.get('first_air_date_year'),'2022');
+q=buildTmdbRequest('movie','key','','',0,null);assert.equal(q.endpoint,'trending/movie/day');assert.equal(q.params.get('page'),'1');
+q=buildTmdbRequest('movie','key','','',2,null);assert.equal(q.endpoint,'discover/movie');assert.equal(q.params.get('include_adult'),'false');
+q=buildTmdbRequest('movie','key','','',0,2020);assert.equal(q.endpoint,'discover/movie');assert.equal(q.params.get('primary_release_year'),'2020');
+console.log('PASS: movie/TV year query, search/genre/discovery and existing home rotation');

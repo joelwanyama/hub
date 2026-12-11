@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import {buildTmdbRequest, parseReleaseYear} from "@/lib/tmdbQuery";
 
 export interface EntertainmentItem {
   id: string;
@@ -61,19 +62,11 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null): Promise<EntertainmentItem[]> {
+async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null): Promise<EntertainmentItem[]> {
   const apiKey = process.env.TMDB_API_KEY;
   if (!apiKey) return [];
 
-  const params=new URLSearchParams({api_key:apiKey});
-  let endpoint=`trending/${type}/week`;
-  if(homeCycle!==null&&!genre&&!search){
-    // Mix separate real catalog views and pages; these are not claims that every title is new.
-    const views=[{endpoint:`trending/${type}/day`,page:1},{endpoint:`trending/${type}/day`,page:2},{endpoint:`discover/${type}`,page:1},{endpoint:`discover/${type}`,page:2},{endpoint:`trending/${type}/week`,page:2},{endpoint:`discover/${type}`,page:3}];
-    const view=views[homeCycle];endpoint=view.endpoint;params.set('page',String(view.page));if(endpoint.startsWith('discover/')){params.set('sort_by','popularity.desc');params.set('include_adult','false')}
-  }
-  if(search){endpoint=`search/${type}`;params.set('query',search);}
-  else if(genre){endpoint=`discover/${type}`;params.set('with_genres',genre);params.set('sort_by','popularity.desc');}
+  const {endpoint,params}=buildTmdbRequest(type,apiKey,genre,search,homeCycle,year);
   const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
   if (!res.ok) return [];
   const json = await res.json();
@@ -139,7 +132,10 @@ export async function GET(req: NextRequest) {
   const filmGenres:Record<string,string>={'Action':'28','Sci-Fi':'878','Thriller':'53','Comedy':'35','Animation':'16'};
   const tvGenres:Record<string,string>={'Crime & Mystery':'80','Drama':'18','Sci-Fi':'10765','Comedy':'35','Docuseries':'99'};
   const genres=type==='movie'?filmGenres:tvGenres;
-  const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle);
+  const rawYear=searchParams.get('year');
+  const year=parseReleaseYear(rawYear);
+  if (rawYear !== null && year === null) return NextResponse.json({error:'Invalid year'}, {status:400});
+  const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle,year);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });
   }
