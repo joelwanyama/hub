@@ -46,3 +46,7 @@ The featured Films section can now filter by release year; Series uses first-air
 ## Anime alternate-title safety (research branch)
 
 When an anime title changes, the alternate-title lookup now clears the previous selection, season, episode and player immediately, cancels the old request, and shows a user-facing loading/error state. Exact unique matches still begin automatically; ambiguous matches require the viewer to choose. Local mocked mobile tests passed automatic exact match, ambiguity, failed lookup and checking that a previous title's player is absent. Existing anime-auto, series and film/series-year browser tests plus TypeScript passed. Iframe requests were blocked in tests: this does not verify actual playback or ad-free behavior.
+
+## Featured partial-source recovery (research branch)
+
+Featured discovery now loads catalogue and discovery feeds independently: failure of one no longer erases usable results from the other. If at least one yields items, those are shown without exposing a source-failure message; if no items remain and a request failed, an honest general error is shown. Empty success is distinct. Local mocked mobile tests passed either feed failing, both failing, and no stale results after topic changes; featured-context, year-filter, anime safety and TypeScript regressions passed. This does not establish whether any external video can actually play or guarantee ad-free playback.

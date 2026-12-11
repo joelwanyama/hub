@@ -85,47 +85,30 @@ export default function BrowseCategoryPage() {
       : config.query;
 
     async function load() {
+      const get = async (url:string) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Featured request failed");
+        return response.json();
+      };
       try {
-        if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts" || config!.slug === "playlists") {
-          const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}&private=1`
-          );
-          if (!res.ok) throw new Error("Featured request failed");
-          const data = await res.json();
+        const music = ["music","mixes","podcasts","playlists"].includes(config!.slug);
+        const discoveryUrl = `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}${music ? "&private=1" : ""}`;
+        if (music) {
+          const data = await get(discoveryUrl);
+          if (!cancelled) {setEntertainmentItems([]);setDiscoverItems(Array.isArray(data.items) ? data.items : []);}
+        } else {
+          const kind = config!.slug === "anime" ? "anime" : config!.slug === "films" ? "films" : "series";
+          const year = (config!.slug === "films" || config!.slug === "series") && releaseYear ? `&year=${releaseYear}` : "";
+          const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`;
+          const [catalog, discovery] = await Promise.allSettled([get(entertainmentUrl), get(discoveryUrl)]);
           if (!cancelled) {
-            setEntertainmentItems([]);
-            setDiscoverItems(Array.isArray(data.items) ? data.items : []);
-          }
-        } else if (config!.slug === "anime") {
-          const [animeRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=anime&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(animeRes.items) ? animeRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
-          }
-        } else if (config!.slug === "series" || config!.slug === "new-popular") {
-          const [tvRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}${category === "series" && releaseYear ? `&year=${releaseYear}` : ""}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(tvRes.items) ? tvRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
-          }
-        } else if (config!.slug === "films") {
-          const [filmRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}${releaseYear ? `&year=${releaseYear}` : ""}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(filmRes.items) ? filmRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
+            setEntertainmentItems(catalog.status === "fulfilled" && Array.isArray(catalog.value.items) ? catalog.value.items : []);
+            setDiscoverItems(discovery.status === "fulfilled" && Array.isArray(discovery.value.items) ? discovery.value.items : []);
+            setLoadError(catalog.status === "rejected" || discovery.status === "rejected");
           }
         }
       } catch {
-        if (!cancelled) { setEntertainmentItems([]); setDiscoverItems([]); setLoadError(true); }
+        if (!cancelled) {setEntertainmentItems([]);setDiscoverItems([]);setLoadError(true);}
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -224,7 +207,7 @@ export default function BrowseCategoryPage() {
         </div>
       ) : (
         <div className="space-y-10 mt-6">
-          {loadError ? <p role="status" className="text-sm text-zinc-400">Featured results could not load. Try again or choose another topic.</p> : !entertainmentItems.length && !discoverItems.length && <p role="status" className="text-sm text-zinc-400">No featured results are available for this selection. Try another topic or clear the filter.</p>}
+          {!entertainmentItems.length && !discoverItems.length && (loadError ? <p role="status" className="text-sm text-zinc-400">Featured results could not load. Try again or choose another topic.</p> : <p role="status" className="text-sm text-zinc-400">No featured results are available for this selection. Try another topic or clear the filter.</p>)}
           {entertainmentItems.length > 0 && (
             <section>
               <h2 className="text-lg font-bold text-white mb-3">
