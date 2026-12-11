@@ -554,3 +554,7 @@ An explicitly isolated, default-closed account gateway now composes the OAuth tr
 #### Production Google setup preparation
 
 The integrated local gateway test now signs an ID token with a generated RSA test key and passes it through the real ID-token verifier; an incorrect nonce fails and the consumed callback cannot be replayed. This is still a simulated provider, not a real Google sign-in. `sync-production/GOOGLE-SETUP.md` gives dedicated-client setup instructions with the proposed live-origin callback; that callback is not routed or active. The user must configure the correct Google Cloud project, audience and client and arrange private secret injection before an actual Google account test can occur. Existing YouTube OAuth and production Hub remain unchanged.
+
+#### Isolated account gateway abuse limits
+
+Added required fail-closed global and per-verified-account SQLite rate budgets to the isolated account gateway. Local tests passed concurrent login/write caps, account isolation, limiter failure/unavailability and disabled production mode. These fixed-window limits are shared resources and can themselves be exhausted by attackers; no edge WAF, per-IP/bot defense, billing alerts or live load test has been implemented. The gateway is not deployed and remains synthetic/isolated only.
