@@ -7,3 +7,10 @@ export function safeCamelMatchUrl(value: string): string {
   } catch { /* Use the source home page when a saved URL is malformed. */ }
   return 'https://www.camel1.tv/';
 }
+
+/** Strip feed-provided parameters before persisting match links on this device. */
+export function sanitizeStoredMatch<T extends {id:string;watchUrl:string;embedUrl:string}>(item:T):T {
+  if (!item || typeof item.id !== 'string' || !item.id.startsWith('sports-')) return item;
+  const safe=safeCamelMatchUrl(item.watchUrl);
+  return {...item,watchUrl:safe,embedUrl:safe};
+}
