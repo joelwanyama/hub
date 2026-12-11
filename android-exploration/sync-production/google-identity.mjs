@@ -28,7 +28,7 @@ export async function verifyGoogleIdentity(token,{clientId,nonce,jwks,now=Math.f
 }
 /** Only call Google's fixed HTTPS JWKS URL. No token-controlled key URLs. */
 export async function fetchGoogleKeys({signal}={}){
- const response=await fetch('https://www.googleapis.com/oauth2/v3/certs',{method:'GET',redirect:'error',headers:{accept:'application/json'},signal});
+ const response=await fetch('https://www.googleapis.com/oauth2/v3/certs',{method:'GET',redirect:'manual',headers:{accept:'application/json'},signal});
  if(!response.ok||!response.body)throw denied();const reader=response.body.getReader(),chunks=[];let size=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>65536){await reader.cancel();throw denied()}chunks.push(value)}}finally{reader.releaseLock()}
  const data=new Uint8Array(size);let at=0;for(const c of chunks){data.set(c,at);at+=c.length}let parsed;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data))}catch{throw denied()}if(!parsed||!Array.isArray(parsed.keys)||parsed.keys.length>32)throw denied();return parsed;

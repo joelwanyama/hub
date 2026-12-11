@@ -578,3 +578,9 @@ The user reported adding the Google client secret in the Cloudflare dashboard. A
 #### Portable encrypted archive prototype
 
 Added a local-only, domain-separated HMAC-authenticated portable archive primitive. Synthetic tests passed wrong-key, metadata/ciphertext tampering, decrypt/schema rejection and a round-trip using the actual Hub PBKDF2/AES-GCM functions. The archive does not include the key, verifier, routing ID or plaintext; no network or automatic restore occurs. It is not yet connected to a user interface, and archive age, backup custody and user-reviewed conflict-safe restore remain open. No Worker was redeployed.
+
+#### Google client diagnostics and Cloudflare redirect fix
+
+A temporary authenticated service-binding diagnostic used an intentionally invalid authorization code (no Google user login or user data). Google returned `invalid_client` for a deliberately incorrect secret and `invalid_grant` for the user-provisioned client/secret, consistent with Google accepting the configured client credentials. This is not a real sign-in and does not establish that the callback, consent screen or test-user configuration works.
+
+The hosted diagnostic exposed a real compatibility issue: the Cloudflare runtime rejects `fetch` option `redirect: 'error'` without an explicit compatibility flag. The OAuth token exchange and JWKS fetch were changed to `redirect: 'manual'`, still reject all non-success responses (including redirects), and tests now assert that 302 responses fail closed. The disabled account staging Worker was redeployed with the fix, with no public target. Both temporary diagnostic Workers were deleted and independently confirmed absent via the Cloudflare API; their temporary credentials were deleted, and the stage's diagnostic secret removed. The Google client secret remains provisioned and was not read or logged. Existing Hub returned 200 and the staging workers.dev URL 404.

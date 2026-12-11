@@ -22,7 +22,7 @@ export function validateGoogleCallback(url,transaction){
 export async function exchangeGoogleCode({clientId,clientSecret,code,transaction,signal}){
  if(!CLIENT.test(clientId||'')||typeof clientSecret!=='string'||clientSecret.length<16||clientSecret.length>512||typeof code!=='string'||!/^[A-Za-z0-9_./-]{1,2048}$/.test(code)||!transaction||typeof transaction.verifier!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(transaction.verifier))throw invalid();
  const redirectUri=callbackUri(transaction.redirectUri),body=new URLSearchParams({client_id:clientId,client_secret:clientSecret,code,code_verifier:transaction.verifier,redirect_uri:redirectUri,grant_type:'authorization_code'});
- let r;try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body,signal})}catch{throw invalid()}
+ let r;try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},body,signal})}catch{throw invalid()}
  if(!r.ok||!r.body)throw invalid();const reader=r.body.getReader(),chunks=[];let n=0;try{while(true){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>32768){await reader.cancel();throw invalid()}chunks.push(x.value)}}catch{throw invalid()}finally{reader.releaseLock()}
  const bytes=new Uint8Array(n);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length}let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))}catch{throw invalid()}if(!value||typeof value.id_token!=='string'||value.id_token.length>16000||value.id_token.length<32)throw invalid();return value.id_token;
 }

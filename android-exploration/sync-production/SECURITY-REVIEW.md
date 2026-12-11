@@ -28,3 +28,7 @@
 ## Disposition
 
 Keep `ACCOUNT_GATEWAY_MODE` limited to isolated test operation; do not bind this service to production routes or migrate users. Complete the blockers and obtain a separate security sign-off. Existing synthetic-preview credentials, data, URLs and limitations are separate from this proposed account service.
+
+## Hosted diagnostic follow-up
+
+A credential-only hosted diagnostic exposed a Cloudflare compatibility failure in redirect handling. Token and JWKS fetches now use manual redirects and reject 3xx responses, with unit coverage. Google returned `invalid_client` for a deliberately wrong secret and `invalid_grant` with the provisioned client, consistent with the client credentials being recognized. This does not test an actual user login, configured callback, consent screen or authorization scope. The staging service is disabled with no target, and the diagnostic probes and temporary credentials were removed.
