@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import {ORIGIN_COUNTRIES,ORIGINAL_LANGUAGES,isDiscoveryGenre} from "@/lib/contentFilters";
 import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
@@ -51,31 +52,37 @@ export default function BrowseCategoryPage() {
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
   const [releaseYear, setReleaseYear] = useState("");
+  const [origin,setOrigin]=useState("");const [originalLanguage,setOriginalLanguage]=useState("");
+  const setTopic=(value:string)=>{setCustomFilter(value);if((category==='films'||category==='series')&&!isDiscoveryGenre(category,value.trim())){setOrigin('');setOriginalLanguage('')}};
   const [ytSeed,setYtSeed]=useState("");
   useEffect(()=>{setYtSeed("");if(activeProfile.isKids||!["music","mixes","podcasts","playlists"].includes(category))return;const c=new AbortController();fetch("/api/youtube/library",{cache:"no-store",signal:c.signal,headers:{"x-hub-profile":activeProfile.id}}).then(r=>r.ok?r.json():null).then(data=>{if(c.signal.aborted||!data)return;const names=[...(data.subscriptions?.items||[]).map((x:{snippet?:{title?:string}})=>x.snippet?.title),...(data.likes?.items||[]).map((x:{snippet?:{channelTitle?:string}})=>x.snippet?.channelTitle)];const name=names.find((x:unknown)=>typeof x==="string"&&x.trim().length>1&&x.length<70);setYtSeed(name||"")}).catch(()=>{});return()=>c.abort()},[activeProfile.id,activeProfile.isKids,category]);
   const [tasteVersion, setTasteVersion] = useState(0);
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
   const {enabled,toggle,ready}=useSources(`browse-${category}`);
-  useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
+  useEffect(()=>{setCustomFilter("");setReleaseYear("");setOrigin("");setOriginalLanguage("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   const isMusic=["music","mixes","podcasts","playlists"].includes(category);
-  const catalogKey=JSON.stringify([category,debouncedFilter,releaseYear,activeProfile.id,catalogRetry]);
+  const catalogKey=JSON.stringify([category,debouncedFilter,releaseYear,origin,originalLanguage,activeProfile.id,catalogRetry]);
+  const geoWaiting=!!(origin||originalLanguage)&&customFilter.trim()!==debouncedFilter.trim();
   const videoKey=JSON.stringify([category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoRetry]);
   useEffect(()=>{
     if(!config||isMusic)return;
+    if(geoWaiting)return;
     const controller=new AbortController();
     setCatalogState({key:catalogKey,status:'loading',note:''});setEntertainmentItems([]);
     const kind=category==='anime'?'anime':category==='films'?'films':'series';
     const year=(category==='films'||category==='series')&&releaseYear?`&year=${encodeURIComponent(releaseYear)}`:'';
-    fetch(`/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+    const discoveryAllowed=(category==='films'||category==='series')&&isDiscoveryGenre(category,debouncedFilter.trim());
+    const geography=discoveryAllowed?`${origin?`&origin=${encodeURIComponent(origin)}`:''}${originalLanguage?`&originalLanguage=${encodeURIComponent(originalLanguage)}`:''}`:'';
+    fetch(`/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}${geography}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
       if(controller.signal.aborted)return;
       setEntertainmentItems(Array.isArray(data.items)?data.items:[]);
       setCatalogState({key:catalogKey,status:'success',note:typeof data.note==='string'?data.note:''});
     }).catch(()=>{if(!controller.signal.aborted)setCatalogState({key:catalogKey,status:'error',note:''})});
     return()=>controller.abort();
-  },[config,isMusic,category,debouncedFilter,releaseYear,catalogKey]);
+  },[config,isMusic,category,debouncedFilter,releaseYear,origin,originalLanguage,catalogKey,geoWaiting]);
   useEffect(()=>{
     if(!config)return;
     const controller=new AbortController();
@@ -90,7 +97,7 @@ export default function BrowseCategoryPage() {
     }).catch(()=>{if(!controller.signal.aborted)setVideoState({key:videoKey,status:'error'})});
     return()=>controller.abort();
   },[config,isMusic,category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoKey]);
-  const catalogStatus=catalogState.key===catalogKey?catalogState.status:'loading';
+  const catalogStatus=!geoWaiting&&catalogState.key===catalogKey?catalogState.status:'loading';
   const videoStatus=videoState.key===videoKey?videoState.status:'loading';
 
   if (!config) {
@@ -117,7 +124,7 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
+        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""}{origin ? ` · ${ORIGIN_COUNTRIES.find(x=>x[0]===origin)?.[1]}` : ""}{originalLanguage ? ` · ${ORIGINAL_LANGUAGES.find(x=>x[0]===originalLanguage)?.[1]}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
@@ -135,12 +142,13 @@ export default function BrowseCategoryPage() {
           <input
             type="text"
             value={customFilter}
-            onChange={(e) => setCustomFilter(e.target.value)}
+            onChange={(e) => setTopic(e.target.value)}
             placeholder="Filter (e.g. 90s, Uganda, Lo-Fi)..."
             className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
           />
           {(category === "films" || category === "series") && <label className="flex items-center gap-2 text-xs text-zinc-300">{category === "films" ? "Release year" : "First aired"}<select aria-label={category === "films" ? "Release year" : "First aired year"} value={releaseYear} onChange={e=>setReleaseYear(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white"><option value="">Any year</option>{Array.from({length:new Date().getFullYear()+3-1888},(_,i)=>new Date().getFullYear()+2-i).map(year=><option key={year} value={year}>{year}</option>)}</select></label>}
-        </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube results.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>
+          {(category==='films'||category==='series')&&<><label className="flex items-center gap-2 text-xs text-zinc-300">Origin country<select aria-label="Origin country" disabled={!isDiscoveryGenre(category,customFilter.trim())} value={origin} onChange={e=>setOrigin(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white disabled:opacity-40"><option value="">Any country</option>{ORIGIN_COUNTRIES.map(([code,name])=><option key={code} value={code}>{name}</option>)}</select></label><label className="flex items-center gap-2 text-xs text-zinc-300">Original language<select aria-label="Original language" disabled={!isDiscoveryGenre(category,customFilter.trim())} value={originalLanguage} onChange={e=>setOriginalLanguage(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white disabled:opacity-40"><option value="">Any language</option>{ORIGINAL_LANGUAGES.map(([code,name])=><option key={code} value={code}>{name}</option>)}</select></label></>}
+        </div>{(category === "films" || category === "series") && <><p className="mt-2 text-xs text-zinc-400">Year, country of origin and original language apply to featured {category === "films" ? "films" : "series"}, not YouTube results. They do not indicate where a title is available or which audio tracks it has.</p>{!isDiscoveryGenre(category,customFilter.trim())&&<p className="mt-2 text-xs text-amber-300">Country and language work with a supported genre or Trending, not a text search. Clear the text or choose a genre to use them.</p>}<div role="group" aria-label="Origin shortcuts" className="mt-3 flex flex-wrap gap-2">{(['KR','IN','TR','NG','UG'] as const).map(code=><button type="button" key={code} aria-pressed={origin===code} onClick={()=>{if(!isDiscoveryGenre(category,customFilter.trim()))setCustomFilter('');setOrigin(origin===code?'':code)}} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${origin===code?'bg-white text-black':'bg-white/10 text-zinc-300'}`}>{ORIGIN_COUNTRIES.find(x=>x[0]===code)?.[1]}</button>)}</div></>}{(customFilter||releaseYear||origin||originalLanguage)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("");setOrigin("");setOriginalLanguage("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>
       </div>
 
       <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
@@ -157,7 +165,7 @@ export default function BrowseCategoryPage() {
               <button
                 key={opt}
                 type="button"
-                onClick={() => setCustomFilter(opt === "Trending" ? "" : opt)}
+                onClick={() => setTopic(opt === "Trending" ? "" : opt)}
                 aria-pressed={active}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active

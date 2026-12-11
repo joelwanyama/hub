@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import {FILM_GENRES,SERIES_GENRES,validOrigin,validLanguage,isDiscoveryGenre} from "@/lib/contentFilters";
 import {buildTmdbRequest, parseReleaseYear} from "@/lib/tmdbQuery";
 
 export interface EntertainmentItem {
@@ -66,11 +67,11 @@ async function fetchAniListTrending(genre:string, search:string, page=1, strict=
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null, strict=false): Promise<EntertainmentItem[]> {
+async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null, strict=false, origin="", originalLanguage=""): Promise<EntertainmentItem[]> {
   const apiKey = process.env.TMDB_API_KEY;
   if (!apiKey) {if(strict)throw Error("TMDB unavailable");return [];}
 
-  const {endpoint,params}=buildTmdbRequest(type,apiKey,genre,search,homeCycle,year);
+  const {endpoint,params}=buildTmdbRequest(type,apiKey,genre,search,homeCycle,year,origin,originalLanguage);
   const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
   if (!res.ok) {if(strict)throw Error("TMDB unavailable");return [];}
   const json = await res.json();
@@ -124,6 +125,9 @@ export async function GET(req: NextRequest) {
   const filter=(searchParams.get('filter')||'').trim().slice(0,80);
   const titleQuery=searchParams.has('query')?(searchParams.get('query')||'').trim().slice(0,160):null;
   if(titleQuery!==null&&!titleQuery)return NextResponse.json({error:'Search query required'}, {status:400});
+  const origin=searchParams.get('origin')||'',originalLanguage=searchParams.get('originalLanguage')||'';
+  if((origin||originalLanguage)&&(!['films','series'].includes(category)||origin&&!validOrigin(origin)||originalLanguage&&!validLanguage(originalLanguage)))return NextResponse.json({error:'Invalid or unsupported discovery filter'}, {status:400});
+  if((origin||originalLanguage)&&(titleQuery!==null||!isDiscoveryGenre(category,filter)))return NextResponse.json({error:'Country and language filters apply to discovery genres, not title searches'}, {status:400});
   const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
     if(titleQuery!==null){
@@ -142,9 +146,7 @@ export async function GET(req: NextRequest) {
   }
 
   const type = category === "films" ? "movie" : "tv";
-  const filmGenres:Record<string,string>={'Action':'28','Sci-Fi':'878','Thriller':'53','Comedy':'35','Animation':'16'};
-  const tvGenres:Record<string,string>={'Crime & Mystery':'80','Drama':'18','Sci-Fi':'10765','Comedy':'35','Docuseries':'99'};
-  const genres=type==='movie'?filmGenres:tvGenres;
+  const genres=type==='movie'?FILM_GENRES:SERIES_GENRES;
   const rawYear=searchParams.get('year');
   const year=parseReleaseYear(rawYear);
   if (rawYear !== null && year === null) return NextResponse.json({error:'Invalid year'}, {status:400});
@@ -152,6 +154,7 @@ export async function GET(req: NextRequest) {
     try {const items=await fetchTmdb(type,'',titleQuery,null,year,true);return NextResponse.json({category,source:'tmdb',items});}
     catch {return NextResponse.json({error:'Title search unavailable'}, {status:503});}
   }
+  if(origin||originalLanguage){try{const items=await fetchTmdb(type,genres[filter]||'', '',null,year,true,origin,originalLanguage);return NextResponse.json({category,source:'tmdb',items})}catch{return NextResponse.json({error:'Filtered titles unavailable'}, {status:503})}}
   const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle,year);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });
