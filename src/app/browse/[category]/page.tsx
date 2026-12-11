@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {ORIGIN_COUNTRIES,ORIGINAL_LANGUAGES,isDiscoveryGenre} from "@/lib/contentFilters";
@@ -48,6 +48,8 @@ export default function BrowseCategoryPage() {
   const [videoState,setVideoState]=useState<{key:string;status:'loading'|'success'|'error'}>({key:'',status:'loading'});
   const [catalogRetry,setCatalogRetry]=useState(0);
   const [videoRetry,setVideoRetry]=useState(0);
+  const [pageState,setPageState]=useState<{key:string;page:number;hasMore:boolean;loading:boolean;error:boolean;limitReached:boolean}>({key:'',page:1,hasMore:false,loading:false,error:false,limitReached:false});
+  const pageRequest=useRef<AbortController|null>(null);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
@@ -66,22 +68,29 @@ export default function BrowseCategoryPage() {
   const isMusic=["music","mixes","podcasts","playlists"].includes(category);
   const catalogKey=JSON.stringify([category,debouncedFilter,releaseYear,origin,originalLanguage,activeProfile.id,catalogRetry]);
   const geoWaiting=!!(origin||originalLanguage)&&customFilter.trim()!==debouncedFilter.trim();
+  const paginated=category==='films'||category==='series';
+  const featuredUrl=(page?:number)=>{
+    const kind=category==='anime'?'anime':category==='films'?'films':'series';
+    const year=paginated&&releaseYear?`&year=${encodeURIComponent(releaseYear)}`:'';
+    const allowed=paginated&&isDiscoveryGenre(category,debouncedFilter.trim());
+    const geo=allowed?`${origin?`&origin=${encodeURIComponent(origin)}`:''}${originalLanguage?`&originalLanguage=${encodeURIComponent(originalLanguage)}`:''}`:'';
+    return `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}${geo}${page?`&page=${page}`:''}`;
+  };
   const videoKey=JSON.stringify([category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoRetry]);
   useEffect(()=>{
     if(!config||isMusic)return;
     if(geoWaiting)return;
     const controller=new AbortController();
     setCatalogState({key:catalogKey,status:'loading',note:''});setEntertainmentItems([]);
-    const kind=category==='anime'?'anime':category==='films'?'films':'series';
-    const year=(category==='films'||category==='series')&&releaseYear?`&year=${encodeURIComponent(releaseYear)}`:'';
-    const discoveryAllowed=(category==='films'||category==='series')&&isDiscoveryGenre(category,debouncedFilter.trim());
-    const geography=discoveryAllowed?`${origin?`&origin=${encodeURIComponent(origin)}`:''}${originalLanguage?`&originalLanguage=${encodeURIComponent(originalLanguage)}`:''}`:'';
-    fetch(`/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}${geography}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+    pageRequest.current?.abort();pageRequest.current=null;
+    setPageState({key:catalogKey,page:1,hasMore:false,loading:false,error:false,limitReached:false});
+    fetch(featuredUrl(paginated?1:undefined),{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
       if(controller.signal.aborted)return;
       setEntertainmentItems(Array.isArray(data.items)?data.items:[]);
+      setPageState({key:catalogKey,page:1,hasMore:data.hasMore===true,loading:false,error:false,limitReached:data.limitReached===true});
       setCatalogState({key:catalogKey,status:'success',note:typeof data.note==='string'?data.note:''});
     }).catch(()=>{if(!controller.signal.aborted)setCatalogState({key:catalogKey,status:'error',note:''})});
-    return()=>controller.abort();
+    return()=>{controller.abort();pageRequest.current?.abort();pageRequest.current=null};
   },[config,isMusic,category,debouncedFilter,releaseYear,origin,originalLanguage,catalogKey,geoWaiting]);
   useEffect(()=>{
     if(!config)return;
@@ -99,6 +108,17 @@ export default function BrowseCategoryPage() {
   },[config,isMusic,category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoKey]);
   const catalogStatus=!geoWaiting&&catalogState.key===catalogKey?catalogState.status:'loading';
   const videoStatus=videoState.key===videoKey?videoState.status:'loading';
+  const loadMore=()=>{
+    if(!paginated||geoWaiting||customFilter.trim()!==debouncedFilter.trim()||pageState.key!==catalogKey||!pageState.hasMore||pageRequest.current)return;
+    const controller=new AbortController(),next=pageState.page+1;pageRequest.current=controller;
+    setPageState(old=>({...old,loading:true,error:false}));
+    fetch(featuredUrl(next),{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+      if(controller.signal.aborted)return;
+      if(!Array.isArray(data.items)||data.page!==next)throw Error('Invalid page');
+      setEntertainmentItems(old=>{const ids=new Set(old.map(x=>x.id));const added=(data.items as EntertainmentItem[]).filter(x=>{if(!x||typeof x.id!=='string'||ids.has(x.id))return false;ids.add(x.id);return true});return [...old,...added]});
+      setPageState({key:catalogKey,page:next,hasMore:data.hasMore===true,loading:false,error:false,limitReached:data.limitReached===true});
+    }).catch(()=>{if(!controller.signal.aborted)setPageState(old=>({...old,loading:false,error:true}))}).finally(()=>{if(pageRequest.current===controller)pageRequest.current=null});
+  };
 
   if (!config) {
     return (
@@ -222,6 +242,7 @@ export default function BrowseCategoryPage() {
                   </div>
                 ))}
               </div>
+              {paginated&&pageState.key===catalogKey&&<div className="mt-5 flex flex-wrap items-center gap-3"><span className="text-xs text-zinc-400">{entertainmentItems.length} titles loaded</span>{pageState.hasMore&&<button type="button" onClick={loadMore} disabled={pageState.loading||geoWaiting||customFilter.trim()!==debouncedFilter.trim()} className="rounded bg-white/10 px-4 py-2 text-sm font-semibold disabled:opacity-50">{pageState.loading?'Loading more…':pageState.error?'Retry more titles':'Load more titles'}</button>}{pageState.error&&<span role="status" className="text-xs text-amber-300">Could not load more titles. Your current results are still available.</span>}{pageState.limitReached&&<span className="text-xs text-zinc-400">Reached the 20-page browsing limit. Refine your filters for other results.</span>}</div>}
             </section>
           )}
 

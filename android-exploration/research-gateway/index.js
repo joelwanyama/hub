@@ -11,7 +11,7 @@ export default {async fetch(req,env) {
     return Response.json(statements,{headers:{'cache-control':'no-store','x-content-type-options':'nosniff','x-hub-research':'read-only'}});
   }
   // New metadata filters and title search use the isolated research backend.
-  const researchYear=url.pathname==='/api/entertainment' && (url.searchParams.has('year') || url.searchParams.has('query') || url.searchParams.has('origin') || url.searchParams.has('originalLanguage'));
+  const researchYear=url.pathname==='/api/entertainment' && (url.searchParams.has('year') || url.searchParams.has('query') || url.searchParams.has('origin') || url.searchParams.has('originalLanguage') || url.searchParams.has('page'));
   const researchTitle=/^\/api\/title\//.test(url.pathname);
   const productionApi=url.pathname.startsWith('/api/') && !researchYear && !researchTitle;
   const origin=productionApi?DATA:WEB;
