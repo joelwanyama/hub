@@ -6,7 +6,7 @@ import type {PlanStatus} from '@/lib/watchPlan';
 /** Non-destructive union: no deletion or rename propagation; same-name collections merge.
  * Existing local title metadata and conflicting manual labels win, and conflicts are reported. */
 export function reconcileBundles(localInput:Bundle,remoteInput:Bundle){
- const local=parseBundle(localInput),remote=parseBundle(remoteInput),titles=[...local.titles.titles];const titleIds=new Set(titles.map(t=>t.id));let addedTitles=0;
+ const local=parseBundle(localInput),remote=parseBundle(remoteInput);if(local.version!==1||remote.version!==1)throw Error('This lab cannot safely reconcile the newer transfer format. No changes were made.');const titles=[...local.titles.titles];const titleIds=new Set(titles.map(t=>t.id));let addedTitles=0;
  for(const item of remote.titles.titles)if(!titleIds.has(item.id)){titles.push(item);titleIds.add(item.id);addedTitles++}
  if(titles.length>1000)throw Error('The combined snapshot exceeds 1,000 supported titles. No changes were made.');
  const collections=local.collections.collections.map(c=>({name:c.name,items:[...c.items]}));let addedCollections=0,addedReferences=0;
