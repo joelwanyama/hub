@@ -18,7 +18,8 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 public final class MainActivity extends Activity {
   private static final String BRAVE = "com.brave.browser";
   private static final Uri STAGING = Uri.parse("https://hub-android-staging.hub-2d4.workers.dev/");
-  private boolean bound, finished, inBackground;
+  private boolean bound, finished, inBackground, introElapsed, disconnected;
+  private CustomTabsSession readySession;
   private long introStarted;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable timeout = () -> showError("Brave did not respond. Please check Brave is installed and its Custom Tabs setting is enabled.");
@@ -31,20 +32,19 @@ public final class MainActivity extends Activity {
         CustomTabsSession session = client.newSession(null);
         if (session == null) { showError("Brave could not start a browser session."); return; }
         long remaining = Math.max(0, (ValueAnimator.areAnimatorsEnabled() ? IntroView.DURATION : 0) - (android.os.SystemClock.elapsedRealtime() - introStarted));
-        handler.postDelayed(() -> {
-          if (isFinishing() || isDestroyed() || finished) return;
-          try {
-            new TrustedWebActivityIntentBuilder(STAGING).build(session).launchTrustedWebActivity(MainActivity.this);
-            finished = true;
-          } catch (ActivityNotFoundException | SecurityException | IllegalStateException e) {
-            showError("Could not open Hub in Brave. Please check Brave is enabled and try again.");
-          }
-        }, remaining);
+        readySession = session;
+        handler.postDelayed(() -> { introElapsed = true; launchWhenReady(); }, remaining);
       } catch (ActivityNotFoundException | SecurityException | IllegalStateException e) {
         showError("Could not open Hub in Brave. Please check Brave is enabled and try again.");
       }
     }
-    @Override public void onServiceDisconnected(ComponentName name) { if (!finished && !inBackground) showError("Brave disconnected. Please reopen Hub Staging."); }
+    @Override public void onServiceDisconnected(ComponentName name) {
+      readySession = null;
+      if (!finished) {
+        disconnected = true;
+        if (!inBackground) showError("Brave disconnected. Please reopen Hub Staging.");
+      }
+    }
   };
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -56,7 +56,23 @@ public final class MainActivity extends Activity {
     else handler.postDelayed(timeout, 10000);
   }
   @Override protected void onPause(){ super.onPause(); inBackground=true; }
-  @Override protected void onResume(){ super.onResume(); if(inBackground && finished) finish(); inBackground=false; }
+  @Override protected void onResume(){
+    super.onResume();
+    if (inBackground && finished) { finish(); return; }
+    inBackground = false;
+    if (disconnected && !finished) { showError("Brave disconnected. Please reopen Hub Staging."); return; }
+    launchWhenReady();
+  }
+  private void launchWhenReady() {
+    if (inBackground || !introElapsed || readySession == null || isFinishing() || isDestroyed() || finished) return;
+    try {
+      new TrustedWebActivityIntentBuilder(STAGING).build(readySession).launchTrustedWebActivity(this);
+      finished = true;
+      readySession = null;
+    } catch (ActivityNotFoundException | SecurityException | IllegalStateException e) {
+      showError("Could not open Hub in Brave. Please check Brave is enabled and try again.");
+    }
+  }
   @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if (bound) { unbindService(connection); bound=false; } super.onDestroy(); }
   private void showIntro() {
     getWindow().setBackgroundDrawableResource(android.R.color.black);
