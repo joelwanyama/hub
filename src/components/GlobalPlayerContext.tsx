@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useHub } from "@/lib/store";
 import { recordHistory } from "@/lib/history";
-import { safeCamelMatchUrl } from "@/lib/camel";
+import { CamelLink } from "@/components/CamelLink";
 import { useDialogBack } from "@/lib/useDialogBack";
 import type { DiscoverItem } from "@/app/api/discover/route";
 
@@ -85,7 +85,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
       }}
     >
       {children}
-      {matchDetails && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4" onClick={() => setMatchDetails(null)}><div role="dialog" aria-modal="true" aria-label="Match details" className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6" onClick={event => event.stopPropagation()}><div className="flex justify-between gap-4"><div><p className="text-xs text-red-400">{matchDetails.creator}</p><h2 className="mt-2 text-xl font-bold">{matchDetails.title}</h2></div><button ref={matchCloseRef} type="button" aria-label="Close match details" className="self-start text-xl" onClick={() => setMatchDetails(null)}>✕</button></div><p className="mt-4 text-sm text-zinc-400">Open this match on Camel? Video availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><a href={safeCamelMatchUrl(matchDetails.watchUrl)} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Open Camel ↗</a><button type="button" onClick={() => setMatchDetails(null)} className="rounded bg-white/10 px-4 py-2 text-sm font-bold">Cancel</button></div></div></div>}
+      {matchDetails && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4" onClick={() => setMatchDetails(null)}><div role="dialog" aria-modal="true" aria-label="Match details" className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6" onClick={event => event.stopPropagation()}><div className="flex justify-between gap-4"><div><p className="text-xs text-red-400">{matchDetails.creator}</p><h2 className="mt-2 text-xl font-bold">{matchDetails.title}</h2></div><button ref={matchCloseRef} type="button" aria-label="Close match details" className="self-start text-xl" onClick={() => setMatchDetails(null)}>✕</button></div><p className="mt-4 text-sm text-zinc-400">Open this match on Camel? Video availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><CamelLink url={matchDetails.watchUrl} className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Open Camel ↗</CamelLink><button type="button" onClick={() => setMatchDetails(null)} className="rounded bg-white/10 px-4 py-2 text-sm font-bold">Cancel</button></div></div></div>}
     </GlobalPlayerContext.Provider>
   );
 }

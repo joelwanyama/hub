@@ -9,6 +9,10 @@ fp="$($TOOLS/apksigner verify --print-certs "$APK" | sed -n 's/^Signer #1 certif
 test -n "$fp"
 "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='$package'" >/dev/null
 "$TOOLS/aapt" dump --values resources "$APK" | grep -F "$origin" >/dev/null
+manifest="$($TOOLS/aapt dump xmltree "$APK" AndroidManifest.xml)"
+for required in 'com.hub.staging.CamelActivity' 'hubresearchpreview' 'android.intent.category.BROWSABLE'; do
+  grep -F "$required" <<<"$manifest" >/dev/null
+done
 "$TOOLS/zipalign" -c 4 "$APK"
 curl -fsS --max-time 20 "$origin/.well-known/assetlinks.json" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{let a=JSON.parse(s);const [name,fp]=process.argv.slice(1);if(!a.some(x=>x.relation?.includes("delegate_permission/common.handle_all_urls")&&x.target?.package_name===name&&x.target?.sha256_cert_fingerprints?.some(f=>f.replaceAll(":","").toUpperCase()===fp)))process.exit(1);});' "$package" "$fp"
-echo 'PASS: preview APK signature, package, embedded origin, alignment and live assetlinks match'
+echo 'PASS: preview APK signature, package, embedded origin, alignment, limited Camel handler and live assetlinks match'

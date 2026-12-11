@@ -2,8 +2,8 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.hub.staging'
     compileSdk 35
-    defaultConfig { applicationId 'com.hub.researchpreview'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.1-research-preview' }
-    sourceSets { main.java.srcDirs = ['../app-staging/src/main/java'] }
+    defaultConfig { applicationId 'com.hub.researchpreview'; minSdk 26; targetSdk 35; versionCode 2; versionName '0.2-research-preview' }
+    sourceSets { main.java.srcDirs = ['../app-staging/src/main/java', 'src/main/java'] }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs { research { storeFile file(System.getenv('HUB_PREVIEW_KEYSTORE') ?: '/nonexistent'); storePassword System.getenv('HUB_PREVIEW_KEYPASS'); keyAlias 'hub-preview'; keyPassword System.getenv('HUB_PREVIEW_KEYPASS') } }
     buildTypes { debug { signingConfig signingConfigs.research } }
