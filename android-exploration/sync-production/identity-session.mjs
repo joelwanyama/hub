@@ -11,11 +11,11 @@ export class IdentitySession {
   const u=new URL(req.url);if(req.method!=='POST'||u.search||!['/create','/verify','/revoke'].includes(u.pathname)||req.headers.get('content-type')!=='application/json'||Number(req.headers.get('content-length')||0)>1024)return response(400);
   let body;try{body=await read(req)}catch{return response(400)}if(!body||typeof body!=='object'||!token.test(body.token||''))return response(400);const hash=await digest(body.token),now=Date.now();
   if(u.pathname==='/create'){
-   if(Object.keys(body).sort().join(',')!=='subject,token'||typeof body.subject!=='string'||!/^[0-9]{1,255}$/.test(body.subject))return response(400);
-   const created=await this.state.storage.transaction(async tx=>{if(await tx.get('used'))return false;await tx.put('used',true);await tx.put('session',{hash,subject:body.subject,expires:now+7200000});await tx.setAlarm(now+7200000);return true});return response(created?201:409);
+   if(Object.keys(body).sort().join(',')!=='epoch,subject,token'||!/^[a-f0-9]{32}$/.test(body.epoch||'')||typeof body.subject!=='string'||!/^[0-9]{1,255}$/.test(body.subject))return response(400);
+   const created=await this.state.storage.transaction(async tx=>{if(await tx.get('used'))return false;await tx.put('used',true);await tx.put('session',{hash,subject:body.subject,epoch:body.epoch,expires:now+7200000});await tx.setAlarm(now+7200000);return true});return response(created?201:409);
   }
   if(Object.keys(body).sort().join(',')!=='token')return response(400);
-  const result=await this.state.storage.transaction(async tx=>{const session=await tx.get('session');if(!session)return null;if(session.expires<=now){await tx.delete('session');return null}if(!same(session.hash,hash))return null;if(u.pathname==='/revoke'){await tx.delete('session');return {revoked:true}}return {provider:'google',subject:session.subject,expires:session.expires}});
+  const result=await this.state.storage.transaction(async tx=>{const session=await tx.get('session');if(!session)return null;if(session.expires<=now){await tx.delete('session');return null}if(!same(session.hash,hash))return null;if(u.pathname==='/revoke'){await tx.delete('session');return {revoked:true}}return {provider:'google',subject:session.subject,epoch:session.epoch,expires:session.expires}});
   return result?response(200,result):response(404);
  }
  async alarm(){await this.state.storage.deleteAll()}

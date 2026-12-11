@@ -36,3 +36,7 @@ A credential-only hosted diagnostic exposed a Cloudflare compatibility failure i
 ## Identity-test IP budget follow-up
 
 The isolated human test gate now applies a per-IP sign-in budget in addition to the global budget, using a keyed pseudonymous Durable Object identifier and failing closed without the Cloudflare client-IP header. Its trust model is direct Cloudflare entry; a Worker-to-Worker proxy or other ingress cannot safely pass a client-chosen header. This is not deployed to the production account gateway and does not close the edge-WAF, distributed abuse or cost-control findings above.
+
+## Account-wide revocation follow-up
+
+The synthetic account gateway now binds sessions to an internal per-subject revocation generation and can revoke all sessions for that subject with a same-origin authenticated request. Tests covered multiple sessions, different subjects and cross-origin rejection. This does not provide a device inventory, Google-initiated revocation, deletion of all associated data, or retroactive cancellation of requests already authorized. The underlying scoping-secret custody and migration findings remain open.
