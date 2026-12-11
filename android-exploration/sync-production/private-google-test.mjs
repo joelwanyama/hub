@@ -1,4 +1,4 @@
-// Isolated human-in-the-loop Google sign-in test only. No account vault routes.
+// Isolated human-in-the-loop Google/synthetic-sync test; never use for real data.
 // Shared gate + app-layer rate limit are NOT production authentication or edge WAF.
 import accountGateway from './account-gateway.mjs';
 export {OAuthTransaction,IdentitySession,RecoverableVault,AccountRateBudget} from './account-gateway.mjs';
@@ -15,15 +15,18 @@ async function budget(e,req){try{const ip=req.headers.get('cf-connecting-ip')||'
 export function createPrivateGoogleTest(gateway=accountGateway){return {async fetch(req,env){
  if(env.ACCOUNT_GATEWAY_MODE!=='isolated-test-v1'||!valid(env.ACCOUNT_GATE_CODE)||!valid(env.ACCOUNT_GATE_SIGNING)||same(env.ACCOUNT_GATE_CODE,env.ACCOUNT_GATE_SIGNING)||!env.ACCOUNT_BUDGET?.get)return notFound();const u=new URL(req.url);if(u.origin!==env.ACCOUNT_ORIGIN)return notFound();
  if(u.pathname==='/__test/login'){
-  if(u.search)return notFound();if(req.method==='GET')return page('<h1>Private Google sign-in test</h1><p>This test checks identity only. Do not use real Hub library data here.</p><form method="post" action="/__test/login"><label>Test access code <input name="code" type="password" maxlength="64" autocomplete="off" required></label><button>Enter test</button></form>');
+  if(u.search)return notFound();if(req.method==='GET')return page('<h1>Private Google sign-in test</h1><p>This private test uses Google identity and synthetic sync data. Do not use real Hub library data here.</p><form method="post" action="/__test/login"><label>Test access code <input name="code" type="password" maxlength="64" autocomplete="off" required></label><button>Enter test</button></form>');
   if(req.method!=='POST'||req.headers.get('origin')!==env.ACCOUNT_ORIGIN)return notFound();const limit=await budget(env,req);if(limit!==204)return page('<p>Test sign-in temporarily unavailable.</p>',limit);if(!same(await read(req),env.ACCOUNT_GATE_CODE))return page('<p>Invalid test access code.</p>',403);const value=await makeCookie(env.ACCOUNT_GATE_SIGNING);return new Response(null,{status:303,headers:{...headers,location:'/', 'set-cookie':`${cookieName}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=1800`}});
  }
  if(!await authorized(req,env.ACCOUNT_GATE_SIGNING))return notFound();
- if(u.pathname==='/'&&req.method==='GET'&&!u.search)return page('<h1>Private Google sign-in test</h1><p>Identity-only test. No Hub library data is used. Your Google subject and a short-lived session are stored for the test.</p><a href="/auth/google/start" style="color:#9ef">Continue with Google</a>');
+ if(u.pathname==='/'&&req.method==='GET'&&!u.search)return page('<h1>Private Google sign-in test</h1><p>Use synthetic test data only. Your Google subject and a short-lived session are stored for the test.</p><a href="/auth/google/start" style="color:#9ef">Continue with Google</a>');
+ if(u.pathname==='/__test/session'&&req.method==='GET'&&!u.search&&env.ACCOUNT_TEST_SYNC==='synthetic-only-v1'){const forwarded=new Request(env.ACCOUNT_ORIGIN+'/auth/session',{method:'GET',headers:req.headers});return gateway.fetch(forwarded,env)}
+ if(env.ACCOUNT_TEST_SYNC==='synthetic-only-v1'&&u.pathname.startsWith('/api/account-sync/'))return gateway.fetch(req,env);
+ if(env.ACCOUNT_TEST_SYNC==='synthetic-only-v1'&&req.method==='GET'&&(u.pathname==='/account-sync-test'||u.pathname.startsWith('/_next/static/'))&&env.ACCOUNT_TEST_WEB?.fetch){const r=await env.ACCOUNT_TEST_WEB.fetch(new Request(req.url,{method:'GET',headers:{accept:req.headers.get('accept')||'*/*'},redirect:'manual'})),h=new Headers(r.headers);h.delete('set-cookie');h.set('x-content-type-options','nosniff');return new Response(r.body,{status:r.status,headers:h})}
  if(!['/auth/google/start','/auth/google/callback','/auth/session','/auth/logout'].includes(u.pathname))return notFound();
  const response=await gateway.fetch(req,env);
  if(u.pathname==='/auth/google/callback'&&response.status===303){const h=new Headers(response.headers);h.delete('location');h.set('content-type','text/html;charset=utf-8');h.set('content-security-policy',headers['content-security-policy']);return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Google sign-in test</title><p>Google sign-in returned. <a href="/auth/session">Continue to the test result</a>.</p></html>',{status:200,headers:h})}
- if(u.pathname==='/auth/session'&&response.status===200)return page('<h1>Google sign-in succeeded</h1><p>A short-lived test session was created. This does not enable production sync.</p><form method="post" action="/auth/logout"><button>Sign out of Google test</button></form>');
+ if(u.pathname==='/auth/session'&&response.status===200)return page('<h1>Google sign-in succeeded</h1><p>A short-lived test session was created. This does not enable production sync.</p><p><a href="/account-sync-test">Open synthetic account sync test</a></p><form method="post" action="/auth/logout"><button>Sign out of Google test</button></form>');
  if(u.pathname==='/auth/logout'&&response.status===303){const h=new Headers(response.headers);h.set('location','/');return new Response(null,{status:303,headers:h})}
  return response;
 }}}
