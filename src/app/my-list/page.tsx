@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
-import { MY_LIST_CHANGED_EVENT, getSavedList, toggleSavedList } from "@/lib/myList";
+import { MY_LIST_CHANGED_EVENT, getSavedList, removeSavedItems, restoreSavedItems, type RemovedSavedItem } from "@/lib/myList";
 import { useHub } from "@/lib/store";
 import { categoryOf } from "@/lib/history";
 import {EntertainmentDetails} from '@/components/EntertainmentDetails';
@@ -11,34 +11,52 @@ import {savedEntertainmentDetails} from '@/lib/entertainmentDetails';
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
 export default function MyListPage() {
+  const {activeProfile}=useHub();
+  return <MyListContent key={activeProfile.id}/>;
+}
+
+function MyListContent() {
   const { playItem } = useGlobalPlayer();
   const {activeProfile}=useHub();
   const [details,setDetails]=useState<DiscoverItem|null>(null);
   const closeDetails=useCallback(()=>setDetails(null),[]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [search,setSearch]=useState("");const [group,setGroup]=useState("All");
+  const [sort,setSort]=useState<'saved'|'title'>('saved');
+  const [editing,setEditing]=useState(false),[selected,setSelected]=useState<string[]>([]),[confirming,setConfirming]=useState(false);
+  const [undo,setUndo]=useState<RemovedSavedItem[]>([]),[notice,setNotice]=useState('');
   const categories: string[] = Array.from(new Set(items.map(categoryOf))).sort();
-  const visible=items.filter(i=>(group==='All'||categoryOf(i)===group)&&`${i.title} ${i.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const filtered=items.filter(i=>(group==='All'||categoryOf(i)===group)&&`${i.title} ${i.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const visible=[...filtered].sort((a,b)=>categoryOf(a).localeCompare(categoryOf(b))||(sort==='title'?a.title.localeCompare(b.title):0));
 
   useEffect(() => {
     const refresh = () => setItems(getSavedList(activeProfile.id));
     refresh();
     window.addEventListener(MY_LIST_CHANGED_EVENT, refresh);
     window.addEventListener("focus", refresh);
+    window.addEventListener("storage", refresh);
     return () => {
       window.removeEventListener(MY_LIST_CHANGED_EVENT, refresh);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("storage", refresh);
     };
   }, [activeProfile.id]);
 
-  useEffect(() => { setSearch(""); setGroup("All"); setDetails(null); }, [activeProfile.id]);
+  useEffect(() => { setSearch(""); setGroup("All"); setDetails(null);setSort("saved");setEditing(false);setSelected([]);setConfirming(false);setUndo([]);setNotice(""); }, [activeProfile.id]);
   useEffect(() => {
     if (group !== "All" && !categories.includes(group)) setGroup("All");
   }, [items, group]);
 
-  const handleRemove = (item: DiscoverItem) => {
-    toggleSavedList(item,activeProfile.id);
-    setItems(getSavedList(activeProfile.id));
+  const remove = (ids:string[]) => {
+    try {
+      const removed=removeSavedItems(activeProfile.id,ids);
+      setUndo(removed);setNotice(removed.length?`Removed ${removed.length} saved ${removed.length===1?'item':'items'}.`:'Those items are no longer in My List.');
+      setSelected([]);setConfirming(false);setEditing(false);
+    } catch {setNotice('Could not update My List. No changes were made.');setConfirming(false)}
+  };
+  const undoRemove=()=>{
+    try{const result=restoreSavedItems(activeProfile.id,undo);setUndo([]);setNotice(`Restored ${result.restored} ${result.restored===1?'item':'items'}.${result.alreadySaved?` ${result.alreadySaved} already saved and left unchanged.`:''}`)}
+    catch{setNotice('Could not restore items. Try Undo again.');}
   };
 
   return (
@@ -48,6 +66,9 @@ export default function MyListPage() {
         Your saved music, DJ mixes, podcasts, playlists, films, series, anime, sports and live TV.
       </p>
 
+      {items.length>0&&<div className="mb-5 flex flex-wrap items-center gap-3"><label className="text-sm text-zinc-300">Sort <select aria-label="Sort saved items" value={sort} onChange={e=>setSort(e.target.value==='title'?'title':'saved')} className="ml-2 rounded bg-zinc-800 px-3 py-2 text-sm text-white"><option value="saved">Saved order</option><option value="title">Title A–Z</option></select></label><button type="button" onClick={()=>{setEditing(v=>!v);setSelected([]);setConfirming(false)}} className="rounded bg-white/10 px-4 py-2 text-sm font-semibold">{editing?'Done selecting':'Select items'}</button></div>}
+      {notice&&<div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-zinc-300"><span>{notice}</span>{undo.length>0&&<button type="button" onClick={undoRemove} className="rounded bg-white/10 px-3 py-2 font-semibold text-white">Undo removal</button>}{undo.length>0&&<span className="text-xs text-zinc-400">Available until you leave this page.</span>}</div>}
+      {editing&&<div className="mb-5 rounded-lg border border-white/10 bg-zinc-900 p-4"><div className="flex flex-wrap items-center gap-3"><span className="text-sm">{selected.length} selected{selected.some(id=>!visible.some(x=>x.id===id))?' (includes hidden items)':''}</span><button type="button" onClick={()=>setSelected(old=>Array.from(new Set([...old,...visible.map(x=>x.id)])))} disabled={!visible.length} className="rounded bg-white/10 px-3 py-2 text-sm disabled:opacity-40">Select visible</button><button type="button" onClick={()=>{setSelected([]);setConfirming(false)}} disabled={!selected.length} className="rounded bg-white/10 px-3 py-2 text-sm disabled:opacity-40">Clear selection</button><button type="button" onClick={()=>setConfirming(true)} disabled={!selected.length} className="rounded bg-red-800 px-3 py-2 text-sm font-semibold disabled:opacity-40">Remove selected</button></div>{confirming&&<div className="mt-4 rounded border border-red-400/30 p-3"><p className="text-sm">Remove {selected.length} selected {selected.length===1?'item':'items'} from {activeProfile.name}&apos;s My List? Other profiles are not affected.</p><div className="mt-3 flex gap-3"><button type="button" onClick={()=>remove(selected)} className="rounded bg-red-700 px-3 py-2 text-sm font-semibold">Confirm removal</button><button type="button" onClick={()=>setConfirming(false)} className="rounded bg-white/10 px-3 py-2 text-sm">Cancel</button></div></div>}</div>}
       {items.length > 0 && <div role="group" aria-label="Saved content categories" className="mb-4 flex gap-2 overflow-x-auto pb-2">
         {["All", ...categories].map(category => <button key={category} type="button" onClick={() => setGroup(category)} aria-pressed={group === category} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${group === category ? "bg-white text-black" : "bg-zinc-900 text-zinc-200 border border-white/15"}`}>{category}</button>)}
       </div>}
@@ -97,10 +118,11 @@ export default function MyListPage() {
                 </div>
               </button>
               <div className="px-2.5 pb-2.5">
+                {editing&&<label className="mb-2 flex items-center gap-2 rounded bg-white/10 p-2 text-xs"><input type="checkbox" aria-label={`Select ${item.title}`} checked={selected.includes(item.id)} onChange={e=>{const checked=e.target.checked;setConfirming(false);setSelected(old=>checked?Array.from(new Set([...old,item.id])):old.filter(id=>id!==item.id))}}/>Select</label>}
                 {savedEntertainmentDetails(item)&&<button type="button" aria-label={`Details: ${item.title}`} onClick={()=>setDetails(item)} className="mb-2 w-full rounded bg-white/10 py-2 text-xs font-semibold text-white">Details</button>}
                 <button
                   type="button"
-                  onClick={() => handleRemove(item)}
+                  onClick={() => remove([item.id])}
                   className="w-full rounded bg-white/5 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-white/15"
                 >
                   Remove
