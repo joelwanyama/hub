@@ -43,8 +43,10 @@ export default function BrowseCategoryPage() {
   useEffect(()=>setDetails(null),[activeProfile.id,category]);
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [catalogState,setCatalogState]=useState<{key:string;status:'loading'|'success'|'error';note:string}>({key:'',status:'loading',note:''});
+  const [videoState,setVideoState]=useState<{key:string;status:'loading'|'success'|'error'}>({key:'',status:'loading'});
+  const [catalogRetry,setCatalogRetry]=useState(0);
+  const [videoRetry,setVideoRetry]=useState(0);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
@@ -58,71 +60,38 @@ export default function BrowseCategoryPage() {
   useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
-  useEffect(() => {
-    if (!config) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(false);
-
-    let activeGenre = "";
-    try {
-      const saved = readTaste(activeProfile.id);
-      setTunedGenre(null);
-      if (saved) {
-        const parsed = saved;
-        if (Array.isArray(parsed.genres) && parsed.genres[0]) {
-          activeGenre = parsed.genres[0];
-          setTunedGenre(activeGenre);
-        }
-      }
-    } catch {
-      // ignore
-    }
-
-    const personalizedQuery = debouncedFilter.trim()
-      ? `${debouncedFilter.trim()} ${config.query}`
-      : useMyVibe && (activeGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category)
-      ? `${ytSeed} ${activeGenre} ${readTaste(activeProfile.id)?.artists?.slice(0,1).join(" ") || ""} ${config.query}`
-      : config.query;
-
-    async function load() {
-      const get = async (url:string) => {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Featured request failed");
-        return response.json();
-      };
-      try {
-        const music = ["music","mixes","podcasts","playlists"].includes(config!.slug);
-        const discoveryUrl = `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}${music ? "&private=1" : ""}`;
-        if (music) {
-          const data = await get(discoveryUrl);
-          if (!cancelled) {setEntertainmentItems([]);setDiscoverItems(Array.isArray(data.items) ? data.items : []);}
-        } else {
-          const kind = config!.slug === "anime" ? "anime" : config!.slug === "films" ? "films" : "series";
-          const year = (config!.slug === "films" || config!.slug === "series") && releaseYear ? `&year=${releaseYear}` : "";
-          const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`;
-          const [catalog, discovery] = await Promise.allSettled([get(entertainmentUrl), get(discoveryUrl)]);
-          if (!cancelled) {
-            setEntertainmentItems(catalog.status === "fulfilled" && Array.isArray(catalog.value.items) ? catalog.value.items : []);
-            setDiscoverItems(discovery.status === "fulfilled" && Array.isArray(discovery.value.items) ? discovery.value.items : []);
-            setLoadError(catalog.status === "rejected" || discovery.status === "rejected");
-          }
-        }
-      } catch {
-        if (!cancelled) {setEntertainmentItems([]);setDiscoverItems([]);setLoadError(true);}
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category]);
+  const isMusic=["music","mixes","podcasts","playlists"].includes(category);
+  const catalogKey=JSON.stringify([category,debouncedFilter,releaseYear,activeProfile.id,catalogRetry]);
+  const videoKey=JSON.stringify([category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoRetry]);
+  useEffect(()=>{
+    if(!config||isMusic)return;
+    const controller=new AbortController();
+    setCatalogState({key:catalogKey,status:'loading',note:''});setEntertainmentItems([]);
+    const kind=category==='anime'?'anime':category==='films'?'films':'series';
+    const year=(category==='films'||category==='series')&&releaseYear?`&year=${encodeURIComponent(releaseYear)}`:'';
+    fetch(`/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+      if(controller.signal.aborted)return;
+      setEntertainmentItems(Array.isArray(data.items)?data.items:[]);
+      setCatalogState({key:catalogKey,status:'success',note:typeof data.note==='string'?data.note:''});
+    }).catch(()=>{if(!controller.signal.aborted)setCatalogState({key:catalogKey,status:'error',note:''})});
+    return()=>controller.abort();
+  },[config,isMusic,category,debouncedFilter,releaseYear,catalogKey]);
+  useEffect(()=>{
+    if(!config)return;
+    const controller=new AbortController();
+    setVideoState({key:videoKey,status:'loading'});setDiscoverItems([]);
+    const saved=readTaste(activeProfile.id),activeGenre=saved?.genres?.[0]||'';
+    setTunedGenre(activeGenre||null);
+    const query=debouncedFilter.trim()?`${debouncedFilter.trim()} ${config.query}`:
+      useMyVibe&&(activeGenre||ytSeed)&&isMusic?`${ytSeed} ${activeGenre} ${saved?.artists?.slice(0,1).join(' ')||''} ${config.query}`:config.query;
+    fetch(`/api/discover?q=${encodeURIComponent(query)}&format=${config.format}${isMusic?'&private=1':''}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+      if(controller.signal.aborted)return;
+      setDiscoverItems(Array.isArray(data.items)?data.items:[]);setVideoState({key:videoKey,status:'success'});
+    }).catch(()=>{if(!controller.signal.aborted)setVideoState({key:videoKey,status:'error'})});
+    return()=>controller.abort();
+  },[config,isMusic,category,debouncedFilter,useMyVibe,tasteVersion,activeProfile.id,ytSeed,videoKey]);
+  const catalogStatus=catalogState.key===catalogKey?catalogState.status:'loading';
+  const videoStatus=videoState.key===videoKey?videoState.status:'loading';
 
   if (!config) {
     return (
@@ -203,16 +172,11 @@ export default function BrowseCategoryPage() {
         </div>
       )}
 
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-video animate-pulse rounded-md bg-zinc-900" />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-10 mt-6">
-          {!entertainmentItems.length && !discoverItems.length && (loadError ? <p role="status" className="text-sm text-zinc-400">Featured results could not load. Try again or choose another topic.</p> : <p role="status" className="text-sm text-zinc-400">No featured results are available for this selection. Try another topic or clear the filter.</p>)}
-          {entertainmentItems.length > 0 && (
+      <div className="space-y-10 mt-6">
+          {videoStatus==='error'&&(isMusic||catalogStatus==='error')&&<p role="status" className="text-sm text-zinc-400">Featured results could not load.</p>}
+          {videoStatus==='success'&&(isMusic||catalogStatus==='success')&&!discoverItems.length&&!entertainmentItems.length&&<p role="status" className="text-sm text-zinc-400">No featured results are available for this selection.</p>}
+          {!isMusic&&<section aria-label="Featured title status">{catalogStatus==='loading'?<p role="status" className="text-sm text-zinc-400">Loading titles…</p>:catalogStatus==='error'?<div role="status" className="flex items-center gap-3 text-sm text-amber-300"><span>Featured titles are unavailable.</span><button type="button" onClick={()=>setCatalogRetry(x=>x+1)} className="rounded bg-white/10 px-3 py-2 text-white">Retry titles</button></div>:<>{catalogState.note&&<p role="status" className="text-sm text-zinc-400">{catalogState.note}</p>}{!entertainmentItems.length&&<p className="text-sm text-zinc-400">No featured titles for this selection. Try another topic or clear the filter.</p>}</>}</section>}
+          {catalogStatus==='success'&&entertainmentItems.length > 0 && (
             <section>
               <h2 className="text-lg font-bold text-white mb-3">
                 {customFilter ? `${customFilter} · ` : ""}{category === "films" ? "Films" : category === "series" ? "Series" : category === "anime" ? "Anime" : "Series"}
@@ -220,7 +184,7 @@ export default function BrowseCategoryPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {entertainmentItems.map((item) => (
                   <div key={item.id} className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]">
-                  <button type="button" aria-label={`Play ${item.title}`} className="block w-full text-left" onClick={() => {
+                  <button type="button" disabled={!item.trailerEmbedUrl} aria-label={`Play ${item.title}`} className="block w-full text-left disabled:opacity-60" onClick={() => {
                       const selected = playableEntertainment(item);
                       if (selected) {
                         const queue = entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null);
@@ -253,7 +217,8 @@ export default function BrowseCategoryPage() {
             </section>
           )}
 
-          {discoverItems.length > 0 && (
+          <section aria-label="Featured video status">{videoStatus==='loading'?<p role="status" className="text-sm text-zinc-400">Loading featured videos…</p>:videoStatus==='error'?<div role="status" className="flex items-center gap-3 text-sm text-amber-300"><span>Featured videos are unavailable.</span><button type="button" onClick={()=>setVideoRetry(x=>x+1)} className="rounded bg-white/10 px-3 py-2 text-white">Retry videos</button></div>:!discoverItems.length?<p className="text-sm text-zinc-400">No featured videos for this selection.</p>:null}</section>
+          {videoStatus==='success'&&discoverItems.length > 0 && (
             <section>
               <h2 className="text-lg font-bold text-white mb-3">
                 {category === "music"
@@ -303,7 +268,6 @@ export default function BrowseCategoryPage() {
             </section>
           )}
         </div>
-      )}
 
       </>}
       {details&&<EntertainmentDetails item={details} queue={entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null)} onClose={closeDetails}/>}
