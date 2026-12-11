@@ -32,3 +32,7 @@ Keep `ACCOUNT_GATEWAY_MODE` limited to isolated test operation; do not bind this
 ## Hosted diagnostic follow-up
 
 A credential-only hosted diagnostic exposed a Cloudflare compatibility failure in redirect handling. Token and JWKS fetches now use manual redirects and reject 3xx responses, with unit coverage. Google returned `invalid_client` for a deliberately wrong secret and `invalid_grant` with the provisioned client, consistent with the client credentials being recognized. This does not test an actual user login, configured callback, consent screen or authorization scope. The staging service is disabled with no target, and the diagnostic probes and temporary credentials were removed.
+
+## Identity-test IP budget follow-up
+
+The isolated human test gate now applies a per-IP sign-in budget in addition to the global budget, using a keyed pseudonymous Durable Object identifier and failing closed without the Cloudflare client-IP header. Its trust model is direct Cloudflare entry; a Worker-to-Worker proxy or other ingress cannot safely pass a client-chosen header. This is not deployed to the production account gateway and does not close the edge-WAF, distributed abuse or cost-control findings above.
