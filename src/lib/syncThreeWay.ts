@@ -4,7 +4,7 @@ import {previewReconcile,orphanSelections} from '@/lib/syncReconcile';
 import {readWatchPlan,setWatchPlan,type PlanStatus} from '@/lib/watchPlan';
 import {readEpisodeSelectionForEdit,saveEpisodeSelection,clearEpisodeSelection,type EpisodeSelection} from '@/lib/episodeSelection';
 import {loadCheckpoint,readCheckpoint,type Checkpoint} from '@/lib/syncCheckpoint';
-import {uploadEncryptedWithReceipt,type SyncCredentials,type Receipt} from '@/lib/syncLab';
+import {checkRemote,uploadEncryptedWithReceipt,type SyncCredentials,type Receipt} from '@/lib/syncLab';
 
 type Value=PlanStatus|EpisodeSelection|null;
 type Change={id:string;title:string;kind:'label'|'episode';before:Value;after:Value};
@@ -34,9 +34,25 @@ export async function previewThreeWay(profile:string,c:SyncCredentials,remote:Re
  return {bundle,changes,conflicts,localBefore:JSON.stringify(local),orphanBefore:merged.orphanBefore,remoteBundle,checkpoint:record,remote:{revision:remote.revision,epoch:remote.epoch,sequence:remote.sequence},addedTitles:merged.addedTitles,addedCollections:merged.addedCollections,addedReferences:merged.addedReferences};
 }
 export type ThreeWayPreview=Awaited<ReturnType<typeof previewThreeWay>>;
+export type ConflictChoice={id:string;kind:'label'|'episode';choice:'local'|'remote'};
+/** Apply reviewed conflict choices to the already captured preview. Default is local;
+ * never accept a choice for a different or no-longer-present conflict. */
+export function chooseThreeWay(preview:ThreeWayPreview,choices:ConflictChoice[]):ThreeWayPreview{
+ if(!Array.isArray(choices)||choices.length>preview.conflicts.length)throw Error('Invalid conflict choices.');
+ const conflicts=new Map(preview.conflicts.map(c=>[`${c.kind}:${c.id}`,c])),seen=new Set<string>();
+ if(preview.bundle.version!==2)throw Error('Unsupported merge.');
+ const labels={...preview.bundle.labels},episodes={...preview.bundle.episodes},changes=[...preview.changes];
+ for(const choice of choices){const key=`${choice.kind}:${choice.id}`,c=conflicts.get(key);if(!c||seen.has(key)||(choice.choice!=='local'&&choice.choice!=='remote'))throw Error('A conflict choice is invalid or stale. Compare again.');seen.add(key);if(choice.choice==='local')continue;
+  if(c.kind==='label'){if(c.remote===null)delete labels[c.id];else labels[c.id]=c.remote as PlanStatus}else{if(c.remote===null)delete episodes[c.id];else episodes[c.id]=c.remote as EpisodeSelection}
+  if(!same(c.local,c.remote))changes.push({id:c.id,title:c.title,kind:c.kind,before:c.local,after:c.remote});
+ }
+ // Export orders selections by saved-title order; keep that order for the integrity check.
+ const orderedEpisodes:typeof episodes={};for(const t of preview.bundle.titles.titles)if(episodes[t.id])orderedEpisodes[t.id]=episodes[t.id];
+ return {...preview,bundle:parseBundle({...preview.bundle,labels,episodes:orderedEpisodes}),changes};
+}
 export async function applyThreeWay(profile:string,c:SyncCredentials,preview:ThreeWayPreview,signal?:AbortSignal){
  const current=makeBundleWithEpisodes(profile).bundle;if(JSON.stringify(current)!==preview.localBefore||JSON.stringify(orphanSelections(profile,current,preview.remoteBundle))!==preview.orphanBefore)throw Error('This device changed after comparison. Nothing was changed; compare again.');
- const checkpoint=await loadCheckpoint(profile,c);if(JSON.stringify(checkpoint.record)!==JSON.stringify(preview.checkpoint))throw Error('The checkpoint changed. Nothing was changed; compare again.');checkLineage(checkpoint.record,preview.remote);const refreshed=makeBundleWithEpisodes(profile).bundle;if(JSON.stringify(refreshed)!==preview.localBefore||JSON.stringify(orphanSelections(profile,refreshed,preview.remoteBundle))!==preview.orphanBefore||JSON.stringify(readCheckpoint(profile,c))!==JSON.stringify(preview.checkpoint))throw Error('This device changed after comparison. Nothing was changed; compare again.');
+ const checkpoint=await loadCheckpoint(profile,c);if(JSON.stringify(checkpoint.record)!==JSON.stringify(preview.checkpoint))throw Error('The checkpoint changed. Nothing was changed; compare again.');checkLineage(checkpoint.record,preview.remote);const latest=await checkRemote(c,signal);if(!latest||latest.revision!==preview.remote.revision||latest.epoch!==preview.remote.epoch||latest.sequence!==preview.remote.sequence)throw Error('The remote copy changed after comparison. Nothing was changed; compare again.');if(signal?.aborted)throw Error('Comparison cancelled. Nothing was changed.');const refreshed=makeBundleWithEpisodes(profile).bundle;if(JSON.stringify(refreshed)!==preview.localBefore||JSON.stringify(orphanSelections(profile,refreshed,preview.remoteBundle))!==preview.orphanBefore||JSON.stringify(readCheckpoint(profile,c))!==JSON.stringify(preview.checkpoint))throw Error('This device changed after comparison. Nothing was changed; compare again.');
  try{importBundle(profile,preview.bundle);for(const change of preview.changes){if(change.kind==='label'){const value=readWatchPlan(profile)[change.id]||null;if(!same(value,change.before)&&!same(value,change.after))throw Error('A label changed during merge.');if(!same(value,change.after)){const r=setWatchPlan(profile,[change.id],(change.after||'clear') as PlanStatus|'clear');if(r.skipped)throw Error('A title is no longer saved.')}}else{const value=readEpisodeSelectionForEdit(profile,change.id);if(!same(value,change.before)&&!same(value,change.after))throw Error('An episode selection changed during merge.');if(!same(value,change.after)){if(change.after===null)clearEpisodeSelection(profile,change.id);else saveEpisodeSelection(profile,change.id,change.after as EpisodeSelection)}}}}
  catch(e){throw Error(`Local merge stopped; some local changes may already be applied. No upload was attempted. ${e instanceof Error?e.message:''}`)}
  const target=JSON.stringify(preview.bundle);let encrypted:string;

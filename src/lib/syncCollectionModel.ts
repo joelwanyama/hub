@@ -9,7 +9,7 @@ const title=/^tmdb-(?:movie|tv|anime)-[1-9]\d{0,9}$/;
 const eq=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const normalizedName=(name:string)=>name.trim().toLocaleLowerCase('en-US');
 function canonical(c:SyncCollection):SyncCollection{return {id:c.id,name:c.name,items:[...c.items].sort()}}
-function validate(input:SyncCollection[]):SyncCollection[]{
+export function validateSyncCollections(input:SyncCollection[]):SyncCollection[]{
  if(!Array.isArray(input)||input.length>20)throw Error('Invalid collection snapshot.');
  const ids=new Set<string>(),names=new Set<string>();
  return input.map(c=>{
@@ -18,7 +18,7 @@ function validate(input:SyncCollection[]):SyncCollection[]{
  }).sort((a,b)=>a.id.localeCompare(b.id));
 }
 export function compareCollections(baseInput:SyncCollection[],localInput:SyncCollection[],remoteInput:SyncCollection[],decisions:CollectionDecision[]=[]){
- const base=validate(baseInput),local=validate(localInput),remote=validate(remoteInput);
+ const base=validateSyncCollections(baseInput),local=validateSyncCollections(localInput),remote=validateSyncCollections(remoteInput);
  if(!Array.isArray(decisions)||decisions.length>60)throw Error('Invalid conflict choices.');
  const choices=new Map<string,'local'|'remote'>();for(const d of decisions){if(!d||typeof d.key!=='string'||(d.choice!=='local'&&d.choice!=='remote')||choices.has(d.key))throw Error('Invalid conflict choices.');choices.set(d.key,d.choice)}
  const map=(items:SyncCollection[])=>new Map(items.map(c=>[c.id,c]));const bm=map(base),lm=map(local),rm=map(remote),ids=[...new Set([...bm.keys(),...lm.keys(),...rm.keys()])].sort();
@@ -44,5 +44,5 @@ export function compareCollections(baseInput:SyncCollection[],localInput:SyncCol
  // A partial result is never exposed as an applicable snapshot.
  if(unresolved.length)return {conflicts,unresolved,snapshot:null};
  // Detect limits and same-name collisions caused by independent creations/renames.
- return {conflicts,unresolved,snapshot:validate(result)};
+ return {conflicts,unresolved,snapshot:validateSyncCollections(result)};
 }
