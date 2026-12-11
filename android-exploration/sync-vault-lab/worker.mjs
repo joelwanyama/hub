@@ -14,13 +14,13 @@ export class SyncVault {
  async fetch(req){
   if(!validAuth(req))return json({error:'Not found'},404);const hash=await fingerprint(req);
   if(req.method==='GET'){
-   const v=await this.state.storage.get('vault');if(!v||!same(v.auth,hash))return json({error:'Not found'},404);return json({revision:v.revision,epoch:v.epoch,sequence:v.sequence,encrypted:v.encrypted});
+   const v=await this.state.storage.get('vault');if(!v||!same(v.auth,hash))return json({error:'Not found'},404);return json({revision:v.revision,epoch:v.epoch,sequence:v.sequence,encrypted:v.encrypted,history:v.history||[]});
   }
   if(req.method==='PUT'){
    if(req.headers.get('Content-Type')!=='application/json')return json({error:'Invalid request'},400);let payload;try{payload=JSON.parse(await readBounded(req))}catch{return json({error:'Invalid request'},400)}
    if(!payload||!(payload.expectedRevision===null||(typeof payload.expectedRevision==='string'&&/^[0-9a-f]{32}$/.test(payload.expectedRevision)))||typeof payload.encrypted!=='string'||payload.encrypted.length>1_500_000)return json({error:'Invalid request'},400);
    try{const e=JSON.parse(payload.encrypted);if(e?.format!=='hub-encrypted-transfer'||e?.version!==1||e?.cipher!=='AES-256-GCM'||typeof e?.data!=='string')throw Error()}catch{return json({error:'Encrypted transfer required'},400)}
-   const next=revision();const result=await this.state.storage.transaction(async tx=>{const old=await tx.get('vault');if(old&&!same(old.auth,hash))return {status:404};if(payload.expectedRevision!==(old?.revision||null))return {status:409};const now=Date.now(),writes=(old?.writes||[]).filter(x=>now-x<60_000);if(writes.length>=30)return {status:429};writes.push(now);const epoch=old?.epoch||revision(),sequence=(old?.sequence||0)+1;await tx.put('vault',{auth:hash,revision:next,epoch,sequence,encrypted:payload.encrypted,writes});return {status:200,epoch,sequence}});
+   const digest=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload.encrypted)));const next=revision();const result=await this.state.storage.transaction(async tx=>{const old=await tx.get('vault');if(old&&!same(old.auth,hash))return {status:404};if(payload.expectedRevision!==(old?.revision||null))return {status:409};const now=Date.now(),writes=(old?.writes||[]).filter(x=>now-x<60_000);if(writes.length>=30)return {status:429};writes.push(now);const epoch=old?.epoch||revision(),sequence=(old?.sequence||0)+1;const history=[...(old?.history||[]),{revision:next,epoch,sequence,digest}].slice(-16);await tx.put('vault',{auth:hash,revision:next,epoch,sequence,encrypted:payload.encrypted,writes,history});return {status:200,epoch,sequence}});
    return result.status===200?json({revision:next,epoch:result.epoch,sequence:result.sequence}):json({error:result.status===409?'Conflict':'Not found'},result.status);
   }
   if(req.method==='DELETE'){
