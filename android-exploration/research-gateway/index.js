@@ -12,7 +12,7 @@ export default {async fetch(req,env) {
   }
   // Year-filtered metadata uses the isolated research backend; the production
   // data service does not yet implement this filter.
-  const researchYear=url.pathname==='/api/entertainment' && url.searchParams.has('year');
+  const researchYear=url.pathname==='/api/entertainment' && (url.searchParams.has('year') || url.searchParams.has('query'));
   const researchTitle=/^\/api\/title\//.test(url.pathname);
   const productionApi=url.pathname.startsWith('/api/') && !researchYear && !researchTitle;
   const origin=productionApi?DATA:WEB;

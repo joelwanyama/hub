@@ -15,7 +15,7 @@ export interface EntertainmentItem {
   overview?: string;
 }
 
-async function fetchAniListTrending(genre:string, search:string, page=1): Promise<EntertainmentItem[]> {
+async function fetchAniListTrending(genre:string, search:string, page=1, strict=false): Promise<EntertainmentItem[]> {
   const query = `
     query($genre: String, $search: String, $page: Int) {
       Page(page: $page, perPage: 30) {
@@ -41,8 +41,9 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
     next: { revalidate: 1800 },
   });
 
-  if (!res.ok) return [];
+  if (!res.ok) {if(strict)throw Error("AniList unavailable");return [];}
   const json = await res.json();
+  if(strict && (!json?.data?.Page || json?.errors?.length))throw Error("AniList unavailable");
   const list = json?.data?.Page?.media ?? [];
   return list.map((m: Record<string, unknown>) => {
     const titleObj = m.title as { english?: string; romaji?: string } | undefined;
@@ -65,13 +66,13 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null): Promise<EntertainmentItem[]> {
+async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null, strict=false): Promise<EntertainmentItem[]> {
   const apiKey = process.env.TMDB_API_KEY;
-  if (!apiKey) return [];
+  if (!apiKey) {if(strict)throw Error("TMDB unavailable");return [];}
 
   const {endpoint,params}=buildTmdbRequest(type,apiKey,genre,search,homeCycle,year);
   const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
-  if (!res.ok) return [];
+  if (!res.ok) {if(strict)throw Error("TMDB unavailable");return [];}
   const json = await res.json();
   const results = Array.isArray(json.results) ? json.results : [];
   return results.slice(0, 24).map((item: Record<string, unknown>) => ({
@@ -93,18 +94,18 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, home
 }
 
 // Metadata fallback only: TMDB's Japanese TV animation is not a complete anime catalogue.
-async function fetchTmdbAnime(filter: string, page=1): Promise<EntertainmentItem[]> {
+async function fetchTmdbAnime(filter: string, page=1, forceSearch=false, strict=false): Promise<EntertainmentItem[]> {
   const key=process.env.TMDB_API_KEY;
-  if (!key) return [];
+  if (!key) {if(strict)throw Error("TMDB unavailable");return [];}
   const genres: Record<string,string> = {Action:'10759', Fantasy:'10765', 'Sci-Fi':'10765'};
-  const isGenre=['Action','Fantasy','Romance','Sci-Fi','Slice of Life'].includes(filter);
+  const isGenre=!forceSearch&&['Action','Fantasy','Romance','Sci-Fi','Slice of Life'].includes(filter);
   // Avoid presenting an unrelated genre as an exact match.
   if (isGenre && !genres[filter]) return [];
   const params=new URLSearchParams({api_key:key,with_genres:genres[filter]?`16,${genres[filter]}`:'16',with_origin_country:'JP',sort_by:'popularity.desc',include_adult:'false',page:String(page)});
   const endpoint=filter && !isGenre?'search/tv':'discover/tv';
-  if(endpoint==='search/tv') params.set('query',filter);
+  if(endpoint==='search/tv'){params.delete('with_genres');params.delete('with_origin_country');params.delete('sort_by');params.set('query',filter);}
   const response=await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`,{next:{revalidate:1800},signal:AbortSignal.timeout(10000)});
-  if(!response.ok) return [];
+  if(!response.ok) {if(strict)throw Error("TMDB unavailable");return [];}
   const data=await response.json();
   const results=Array.isArray(data.results)?data.results:[];
   return results.filter((x:{genre_ids?:number[];origin_country?:string[]})=>endpoint!=='search/tv'||(x.genre_ids?.includes(16)&&x.origin_country?.includes('JP'))).slice(0,24).map((item:Record<string,unknown>)=>({
@@ -121,8 +122,16 @@ export async function GET(req: NextRequest) {
   const rawCycle=searchParams.get('homeCycle');
   const homeCycle=rawCycle!==null&&/^[0-5]$/.test(rawCycle)?Number(rawCycle):null;
   const filter=(searchParams.get('filter')||'').trim().slice(0,80);
+  const titleQuery=searchParams.has('query')?(searchParams.get('query')||'').trim().slice(0,160):null;
+  if(titleQuery!==null&&!titleQuery)return NextResponse.json({error:'Search query required'}, {status:400});
   const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
+    if(titleQuery!==null){
+      let aniOk=false;
+      try {const items=await fetchAniListTrending('',titleQuery,1,true);aniOk=true;if(items.length)return NextResponse.json({category,source:'anilist',items});} catch { /* Try TMDB's narrower anime fallback. */ }
+      try {const items=await fetchTmdbAnime(titleQuery,1,true,true);return NextResponse.json({category,source:items.length?'tmdb-anime-fallback':(aniOk?'anilist':'tmdb-anime-fallback'),items,note:aniOk?'':'AniList is unavailable; showing available TMDB Japanese animation.'});}
+      catch {if(aniOk)return NextResponse.json({category,source:'anilist',items:[]});return NextResponse.json({error:'Anime title search unavailable'}, {status:503});}
+    }
     let items:EntertainmentItem[]=[];
     try { items = await fetchAniListTrending(animeGenres[filter]||'',animeGenres[filter]?'':filter, homeCycle===null?1:(homeCycle%3)+1); } catch { /* Try the separate metadata fallback below. */ }
     if(items.length) return NextResponse.json({ category, source: "anilist", items });
@@ -139,6 +148,10 @@ export async function GET(req: NextRequest) {
   const rawYear=searchParams.get('year');
   const year=parseReleaseYear(rawYear);
   if (rawYear !== null && year === null) return NextResponse.json({error:'Invalid year'}, {status:400});
+  if(titleQuery!==null){
+    try {const items=await fetchTmdb(type,'',titleQuery,null,year,true);return NextResponse.json({category,source:'tmdb',items});}
+    catch {return NextResponse.json({error:'Title search unavailable'}, {status:503});}
+  }
   const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle,year);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });

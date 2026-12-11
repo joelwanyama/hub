@@ -99,14 +99,12 @@ export function TopNavBar() {
 
   const handleSearchChange = (value: string) => {
     setQuery(value);
-    const trimmed = value.trim();
-    if (trimmed.length > 0) {
-      const scope = pathname === "/search" ? (searchParams.get("scope") || searchScope.current) : (pathname.match(/^\/browse\/(films|series|anime)/)?.[1] || "");
-      searchScope.current = scope;
-      router.replace(`/search?q=${encodeURIComponent(value)}${scope ? `&scope=${encodeURIComponent(scope)}` : ""}`);
-    } else if (pathname === "/search") {
-      router.replace("/search");
-    }
+    const next = pathname === "/search" ? new URLSearchParams(searchParams.toString()) : new URLSearchParams();
+    const scope = pathname === "/search" ? (searchParams.get("scope") || "") : (pathname.match(/^\/browse\/(films|series|anime)/)?.[1] || "");
+    searchScope.current = scope;
+    if (scope) next.set("scope", scope); else next.delete("scope");
+    if (value.trim()) next.set("q", value); else next.delete("q");
+    if (value.trim() || pathname === "/search") router.replace(next.toString() ? `/search?${next}` : "/search");
   };
 
   const toggleSearch = () => {
@@ -197,16 +195,15 @@ export function TopNavBar() {
                   type="search"
                   value={query}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Titles, genres, cast"
-                  aria-label="Search titles, genres, or cast"
+                  placeholder="Search titles or videos"
+                  aria-label="Search titles or videos in navigation"
                   className="ml-2 w-full bg-transparent text-sm text-[#f4f4f7] placeholder:text-[#a6a9b8] focus:outline-none"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => {
-                      setQuery("");
-                      if (pathname === "/search") router.replace("/search");
+                      handleSearchChange("");
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Clear search"

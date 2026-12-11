@@ -20,7 +20,7 @@ export function buildTmdbRequest(type: TmdbMediaType, apiKey: string, genre: str
     const view = views[homeCycle];
     if (view) { endpoint = view.endpoint; params.set('page',String(view.page)); }
   }
-  if (search) { endpoint=`search/${type}`; params.set('query',search); }
+  if (search) { endpoint=`search/${type}`; params.set('query',search); params.set('include_adult','false'); }
   else if (genre || year !== null) { endpoint=`discover/${type}`; if (genre) params.set('with_genres',genre); }
   if (endpoint.startsWith('discover/')) {params.set('sort_by','popularity.desc');params.set('include_adult','false');}
   if (year !== null) {

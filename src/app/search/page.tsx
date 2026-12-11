@@ -1,153 +1,42 @@
 "use client";
+import React,{Suspense,useCallback,useEffect,useState} from 'react';
+import {useRouter,useSearchParams} from 'next/navigation';
+import type {EntertainmentItem} from '@/app/api/entertainment/route';
+import type {DiscoverFormat,DiscoverItem} from '@/app/api/discover/route';
+import {EntertainmentDetails,entertainmentPlayable} from '@/components/EntertainmentDetails';
+import {useGlobalPlayer} from '@/components/GlobalPlayerContext';
 
-import React, { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import type { EntertainmentItem } from "@/app/api/entertainment/route";
-import type { DiscoverFormat, DiscoverItem } from "@/app/api/discover/route";
-import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
-
-const SEARCH_FORMATS: { id: DiscoverFormat; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "music", label: "Music" },
-  { id: "mix", label: "Mixes" },
-  { id: "podcast", label: "Podcasts" },
-  { id: "video", label: "Video" },
-  { id: "playlist", label: "Playlists" },
-];
-
-function SearchResultsInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { playItem } = useGlobalPlayer();
-  const q = searchParams.get("q")?.trim() || "";
-  const format = (searchParams.get("format") || "all") as DiscoverFormat;
-  const scope = ["films","series","anime"].includes(searchParams.get("scope") || "") ? searchParams.get("scope")! : "";
-  const [featured, setFeatured] = useState<EntertainmentItem[]>([]);
-  const [items, setItems] = useState<DiscoverItem[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!q) {
-      setItems([]); setFeatured([]);
-      return;
-    }
-    let cancelled = false;
-    setFeatured([]);
-    if (scope) fetch(`/api/entertainment?category=${scope}&filter=${encodeURIComponent(q)}`).then(r=>r.json()).then(d=>{if(!cancelled)setFeatured(Array.isArray(d.items)?d.items:[])}).catch(()=>{});
-    setLoading(true);
-    fetch(`/api/discover?q=${encodeURIComponent(q)}&format=${encodeURIComponent(format)}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!cancelled) {
-          setItems(Array.isArray(data.items) ? data.items : []);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setItems([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [q, format, scope]);
-
-  const setFormat = (nextFormat: DiscoverFormat) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("format", nextFormat);
-    router.push(`/search?${params.toString()}`);
-  };
-
-  return (
-    <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
-      <h1 className="text-xl md:text-2xl font-bold text-white mb-4">
-        {q ? `Results for "${q}"` : "Search Music, Podcasts, Mixes & Videos"}
-      </h1>
-
-      <div className="mb-6 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/10 pb-2">
-        {SEARCH_FORMATS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFormat(tab.id)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              format === tab.id
-                ? "bg-white text-black"
-                : "bg-white/5 text-zinc-300 hover:bg-white/15"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {scope && featured.length>0 && <section className="mb-8"><h2 className="mb-3 text-lg font-bold">{scope === 'films' ? 'Films' : scope === 'series' ? 'Series' : 'Anime'}</h2><div className="flex gap-3 overflow-x-auto pb-3">{featured.filter(x=>x.trailerEmbedUrl).map(x=><button key={x.id} onClick={()=>playItem({id:x.id,kind:'video',format:'video',title:x.title,creator:x.subtitle,thumbnailUrl:x.backdropUrl||x.posterUrl,durationLabel:x.score||'',viewCount:'',embedUrl:x.trailerEmbedUrl!,watchUrl:x.trailerEmbedUrl!})} className="w-36 shrink-0 text-left rounded-lg overflow-hidden bg-zinc-900">{x.posterUrl && <img src={x.posterUrl} alt="" className="aspect-[2/3] w-full object-cover"/>}<span className="block p-2 text-sm font-semibold">{x.title}</span></button>)}</div></section>}
-      {scope && <h2 className="mb-3 text-lg font-bold">More videos</h2>}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-video animate-pulse rounded-md bg-zinc-900" />
-          ))}
-        </div>
-      ) : items.length === 0 && q ? (
-        <p className="text-sm text-zinc-400">
-          No matches found for &ldquo;{q}&rdquo;. Try another artist, song, or vibe.
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {items.map((item) => (
-            <div
-              key={`${item.kind}-${item.id}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => playItem(item, items)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  playItem(item, items);
-                }
-              }}
-              aria-label={`Play ${item.title}`}
-              className="group relative text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82] cursor-pointer"
-            >
-              <div className="relative aspect-video w-full bg-black">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.thumbnailUrl}
-                  alt={item.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition group-hover:scale-105"
-                />
-                <span className="absolute top-2 left-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
-                  {item.format}
-                </span>
-                <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-200">
-                  {item.durationLabel}
-                </span>
-              </div>
-              <div className="p-2.5">
-                <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>
-                <p className="truncate text-[11px] text-zinc-400 mt-0.5">{item.creator}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+const formats:{id:DiscoverFormat;label:string}[]=[{id:'all',label:'All'},{id:'music',label:'Music'},{id:'mix',label:'Mixes'},{id:'podcast',label:'Podcasts'},{id:'video',label:'Music videos'},{id:'playlist',label:'Playlists'}];
+const scopes=[{id:'',label:'Videos'},{id:'films',label:'Movies + videos'},{id:'series',label:'Series + videos'},{id:'anime',label:'Anime + videos'}] as const;
+type Result<T>={key:string;status:'loading'|'success'|'error';items:T[];note?:string};
+function SearchResultsInner(){
+ const router=useRouter(),params=useSearchParams(),{playItem}=useGlobalPlayer();
+ const q=(params.get('q')||'').trim().slice(0,160);
+ const rawScope=params.get('scope')||'',scope=scopes.some(x=>x.id===rawScope)?rawScope:'';
+ const rawFormat=params.get('format')||'all',format=formats.some(x=>x.id===rawFormat)?rawFormat:'all';
+ const rawYear=params.get('year')||'',year=(scope==='films'||scope==='series')&&/^(18\d\d|19\d\d|20\d\d|2100)$/.test(rawYear)&&Number(rawYear)>=1888?rawYear:'';
+ const [draft,setDraft]=useState(q),[featured,setFeatured]=useState<Result<EntertainmentItem>>({key:'',status:'success',items:[]}),[videos,setVideos]=useState<Result<DiscoverItem>>({key:'',status:'success',items:[]}),[catalogRetry,setCatalogRetry]=useState(0),[videoRetry,setVideoRetry]=useState(0),[details,setDetails]=useState<EntertainmentItem|null>(null);
+ const closeDetails=useCallback(()=>setDetails(null),[]);
+ useEffect(()=>setDraft(q),[q]);
+ useEffect(()=>setDetails(null),[q,scope,year]);
+ const catalogKey=JSON.stringify([q,scope,year,catalogRetry]),videoKey=JSON.stringify([q,format,videoRetry]);
+ useEffect(()=>{if(!q||!scope)return;const c=new AbortController();const timer=window.setTimeout(()=>{setFeatured({key:catalogKey,status:'loading',items:[]});const u=`/api/entertainment?category=${encodeURIComponent(scope)}&query=${encodeURIComponent(q)}${year?`&year=${year}`:''}`;fetch(u,{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!c.signal.aborted)setFeatured({key:catalogKey,status:'success',items:Array.isArray(d.items)?d.items:[],note:typeof d.note==='string'?d.note:''})}).catch(()=>{if(!c.signal.aborted)setFeatured({key:catalogKey,status:'error',items:[]})})},250);return()=>{clearTimeout(timer);c.abort()}},[q,scope,year,catalogRetry,catalogKey]);
+ useEffect(()=>{if(!q)return;const c=new AbortController();const timer=window.setTimeout(()=>{setVideos({key:videoKey,status:'loading',items:[]});fetch(`/api/discover?q=${encodeURIComponent(q)}&format=${encodeURIComponent(format)}&private=1`,{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!c.signal.aborted)setVideos({key:videoKey,status:'success',items:Array.isArray(d.items)?d.items:[]})}).catch(()=>{if(!c.signal.aborted)setVideos({key:videoKey,status:'error',items:[]})})},250);return()=>{clearTimeout(timer);c.abort()}},[q,format,videoRetry,videoKey]);
+ const update=(changes:Record<string,string>)=>{const next=new URLSearchParams(params.toString());for(const [k,v] of Object.entries(changes)){if(v)next.set(k,v);else next.delete(k)}const query=next.toString();router.push(query?`/search?${query}`:'/search')};
+ const featuredState=featured.key===catalogKey?featured:{key:catalogKey,status:'loading' as const,items:[]};
+ const videoState=videos.key===videoKey?videos:{key:videoKey,status:'loading' as const,items:[]};
+ const queue=featuredState.items.map(entertainmentPlayable).filter((x):x is DiscoverItem=>!!x);
+ const scopeLabel=scope==='films'?'Movies':scope==='series'?'Series':'Anime';
+ return <main className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px] text-white">
+  <h1 className="text-2xl md:text-3xl font-bold">Search Hub</h1><p className="mt-2 text-sm text-zinc-400">Search titles and videos. Results and playback depend on their sources.</p>
+  <form onSubmit={e=>{e.preventDefault();update({q:draft.trim().slice(0,160)})}} className="mt-5 flex max-w-3xl gap-2"><label htmlFor="hub-search" className="sr-only">Search titles or videos</label><input id="hub-search" type="search" maxLength={160} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Search titles or videos" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-zinc-900 px-4 py-3 text-sm text-white"/><button type="submit" className="rounded-lg bg-white px-5 py-3 text-sm font-bold text-black">Search</button></form>
+  <div role="group" aria-label="Search scope" className="mt-5 flex gap-2 overflow-x-auto pb-2">{scopes.map(s=><button key={s.id} type="button" aria-pressed={scope===s.id} onClick={()=>update({scope:s.id,year:''})} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${scope===s.id?'bg-white text-black':'bg-zinc-800 text-white'}`}>{s.label}</button>)}</div>
+  {(scope==='films'||scope==='series')&&<label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-zinc-300">{scope==='films'?'Movie release year':'Series first aired'} <select aria-label={scope==='films'?'Movie release year':'Series first aired year'} value={year} onChange={e=>update({year:e.target.value})} className="rounded bg-zinc-800 px-3 py-2 text-sm text-white"><option value="">Any year</option>{Array.from({length:new Date().getFullYear()+3-1888},(_,i)=>new Date().getFullYear()+2-i).map(y=><option key={y} value={y}>{y}</option>)}</select><span className="text-xs text-zinc-500">Applies to title results, not videos.</span></label>}
+  {!q?<p className="mt-8 text-sm text-zinc-400">Enter a search to see results.</p>:<><p className="mt-5 text-sm text-zinc-400">Results for “{q}”</p>
+  {scope&&<section className="mt-7" aria-label={`${scopeLabel} title results`}><h2 className="text-xl font-bold">{scopeLabel} titles</h2>{featuredState.status==='success'&&featuredState.note&&<p role="status" className="mt-2 text-xs text-zinc-400">{featuredState.note}</p>}{featuredState.status==='loading'?<p role="status" className="mt-3 text-sm text-zinc-400">Searching titles…</p>:featuredState.status==='error'?<div role="status" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-amber-300"><span>Title results are unavailable.</span><button type="button" onClick={()=>setCatalogRetry(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 text-white">Retry titles</button></div>:!featuredState.items.length?<p className="mt-3 text-sm text-zinc-400">No {scopeLabel.toLowerCase()} titles found for this search{year?` in ${year}`:''}.</p>:<div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{featuredState.items.map(item=><article key={item.id} className="overflow-hidden rounded-lg border border-white/10 bg-zinc-900"><button type="button" disabled={!item.trailerEmbedUrl} aria-label={`Play ${item.title}`} onClick={()=>{const p=entertainmentPlayable(item);if(p)playItem(p,queue)}} className="block w-full text-left disabled:opacity-60">{item.posterUrl?<img src={item.posterUrl} alt="" loading="lazy" className="aspect-[2/3] w-full object-cover"/>:<div className="aspect-[2/3] bg-zinc-800"/>}<span className="block p-3"><span className="block line-clamp-2 text-sm font-semibold">{item.title}</span><span className="mt-1 block text-xs text-zinc-400">{[item.subtitle,item.year].filter(Boolean).join(' · ')}</span></span></button><div className="px-3 pb-3"><button type="button" aria-label={`Details: ${item.title}`} onClick={()=>setDetails(item)} className="rounded bg-white/10 px-3 py-2 text-xs font-semibold">Details</button></div></article>)}</div>}</section>}
+  <section className="mt-8" aria-label="Video results"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl font-bold">{scope?'More videos':'Videos'}</h2><p className="text-xs text-zinc-500">Video filters do not change title results.</p></div><div role="group" aria-label="Video format" className="mt-3 flex gap-2 overflow-x-auto pb-2">{formats.map(t=><button key={t.id} type="button" aria-pressed={format===t.id} onClick={()=>update({format:t.id==='all'?'':t.id})} className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold ${format===t.id?'bg-white text-black':'bg-zinc-800 text-zinc-200'}`}>{t.label}</button>)}</div>
+  {videoState.status==='loading'?<p role="status" className="mt-3 text-sm text-zinc-400">Searching videos…</p>:videoState.status==='error'?<div role="status" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-amber-300"><span>Video results are unavailable.</span><button type="button" onClick={()=>setVideoRetry(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 text-white">Retry videos</button></div>:!videoState.items.length?<p className="mt-3 text-sm text-zinc-400">No videos found for this search.</p>:<div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{videoState.items.map(item=><button key={`${item.kind}-${item.id}`} type="button" aria-label={`Play ${item.title}`} onClick={()=>playItem(item,videoState.items)} className="overflow-hidden rounded-lg border border-white/10 bg-zinc-900 text-left"><div className="relative aspect-video bg-zinc-800">{item.thumbnailUrl&&<img src={item.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover"/>}<span className="absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-[10px] uppercase">{item.format}</span></div><span className="block p-3"><span className="block line-clamp-2 text-sm font-semibold">{item.title}</span><span className="mt-1 block truncate text-xs text-zinc-400">{item.creator}</span></span></button>)}</div>}</section></>}
+  {details&&<EntertainmentDetails item={details} queue={queue} onClose={closeDetails}/>}
+ </main>;
 }
-
-export default function SearchPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#0b0b0f] pt-24 px-4 md:px-10 text-zinc-400 text-sm">
-          Loading search...
-        </div>
-      }
-    >
-      <SearchResultsInner />
-    </Suspense>
-  );
-}
+export default function SearchPage(){return <Suspense fallback={<div className="min-h-screen bg-[#0b0b0f] pt-24 px-4 text-sm text-zinc-400">Loading search…</div>}><SearchResultsInner/></Suspense>}
