@@ -562,3 +562,7 @@ Added required fail-closed global and per-verified-account SQLite rate budgets t
 #### Isolated encrypted version history
 
 A new non-deployed account vault retains three previous ciphertext versions, pruned transactionally, and exposes account-scoped authenticated backup reads. Tests passed version retention/pruning, wrong verifier, conditional restore as a fresh CAS write, concurrent CAS conflicts, full deletion and cross-account restrictions through the mock-provider gateway. Version history is stored alongside the live vault, not in an independent failure domain, and no end-user recovery UI or real-data disaster recovery test exists; it is not a production backup. The synthetic preview and live Hub were unchanged.
+
+#### Internal security assessment (not independent)
+
+A documented internal assessment in `sync-production/SECURITY-REVIEW.md` inventories evidence and release blockers, including real Google sign-in, callback log redaction, independent backup/restore, CSP/origin compromise, edge abuse, atomicity and operations. `npm audit --omit=dev` reported zero known production dependency vulnerabilities when checked. This assessment is not a penetration test or independent security sign-off; no production gateway or real data was deployed. The service remains blocked from release.
