@@ -1,7 +1,7 @@
 "use client";
 import {exportTitles,importTitles,parseTitles} from '@/lib/titleTransfer';
 import {exportCollectionTransfer,importCollectionTransfer,parseCollectionTransfer} from '@/lib/collectionTransfer';
-import {readWatchPlan,mergeWatchPlan,canPlan,type PlanMap} from '@/lib/watchPlan';
+import {readWatchPlan,mergeWatchPlan,setWatchPlan,canPlan,type PlanMap,type PlanStatus} from '@/lib/watchPlan';
 import {readSavedListForEdit} from '@/lib/myList';
 import {getCustomLists} from '@/lib/customLists';
 import {readEpisodeSelectionForEdit,saveEpisodeSelection,type EpisodeSelection} from '@/lib/episodeSelection';
@@ -48,6 +48,10 @@ export function previewEpisodeImport(profile:string,bundle:Bundle){
  for(const [id,episode] of Object.entries(incoming)){const existing=readEpisodeSelectionForEdit(profile,id);if(!existing)missing++;else if(existing.season===episode.season&&existing.episode===episode.episode)matching++;else conflicts.push({id,title:bundle.titles.titles.find(x=>x.id===id)?.title||id,local:existing,incoming:episode})}
  return {total:Object.keys(incoming).length,missing,matching,conflicts};
 }
+export function previewLabelImport(profile:string,bundle:Bundle){
+ const plan=readWatchPlan(profile),conflicts:{id:string;title:string;local:PlanStatus;incoming:PlanStatus}[]=[];let missing=0,matching=0;
+ for(const [id,incoming] of Object.entries(bundle.labels)){const local=plan[id];if(!local)missing++;else if(local===incoming)matching++;else conflicts.push({id,title:bundle.titles.titles.find(x=>x.id===id)?.title||id,local,incoming})}return {total:Object.keys(bundle.labels).length,missing,matching,conflicts};
+}
 export async function encryptBundle(bundle:Bundle,password:string){
  if(password.length<12||password.length>1024)throw Error('Use a passphrase of 12 to 1024 characters.');const valid=parseBundle(bundle),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(password,salt);const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad,tagLength:128},key,new TextEncoder().encode(JSON.stringify(valid)));
  const out:Envelope={format:'hub-encrypted-transfer',version:1,kdf:'PBKDF2-SHA256',iterations,cipher:'AES-256-GCM',salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(new Uint8Array(encrypted))};const text=JSON.stringify(out);if(text.length>maxFile)throw Error('Encrypted transfer is too large.');return text;
@@ -58,13 +62,29 @@ export async function decryptBundle(text:string,password:string){
  const key=await derive(password,salt);let plain:ArrayBuffer;try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:iv as BufferSource,additionalData:aad,tagLength:128},key,data as BufferSource)}catch{throw Error('Could not unlock the file. Check the passphrase and file.')}
  let decoded:unknown;try{decoded=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain))}catch{throw Error('Invalid transfer content.')};return parseBundle(decoded);
 }
-/** The separate localStorage stages are not atomic; episode selections write individually. */
-export function importBundle(profile:string,bundle:Bundle){
- const valid=parseBundle(bundle);readSavedListForEdit(profile);getCustomLists(profile);readWatchPlan(profile);previewEpisodeImport(profile,valid);
+export type EpisodeOverride={id:string;expected:EpisodeSelection};
+const sameEpisode=(a:EpisodeSelection|null|undefined,b:EpisodeSelection|null|undefined)=>!!a&&!!b&&a.season===b.season&&a.episode===b.episode;
+/** Stale preview guard: selected replacements require the original reviewed local value. */
+function checkOverrides(profile:string,valid:Bundle,overrides:EpisodeOverride[]){
+ if(!Array.isArray(overrides)||overrides.length>1000)throw Error('Invalid conflict choices.');
+ const chosen=new Map<string,EpisodeSelection>();
+ for(const row of overrides){if(!row||typeof row.id!=='string'||chosen.has(row.id)||valid.version!==2||!Object.prototype.hasOwnProperty.call(valid.episodes,row.id)||!row.expected||!Number.isInteger(row.expected.season)||row.expected.season<1||row.expected.season>999||!Number.isInteger(row.expected.episode)||row.expected.episode<1||row.expected.episode>10000)throw Error('Invalid conflict choices.');
+  const incoming=valid.episodes[row.id],current=readEpisodeSelectionForEdit(profile,row.id);if(!sameEpisode(current,row.expected)&&!sameEpisode(current,incoming))throw Error('An episode selection changed since review. Refresh the review before importing. No import stage was started.');chosen.set(row.id,{season:row.expected.season,episode:row.expected.episode});
+ }
+ return chosen;
+}
+export type LabelOverride={id:string;expected:PlanStatus};
+function checkLabelOverrides(profile:string,valid:Bundle,overrides:LabelOverride[],started=false){
+ if(!Array.isArray(overrides)||overrides.length>1000)throw Error('Invalid label conflict choices.');const chosen=new Map<string,PlanStatus>(),plan=readWatchPlan(profile);
+ for(const row of overrides){if(!row||typeof row.id!=='string'||chosen.has(row.id)||!Object.prototype.hasOwnProperty.call(valid.labels,row.id)||!['want','watching','finished'].includes(row.expected))throw Error('Invalid label conflict choices.');const current=plan[row.id];if(current!==row.expected&&current!==valid.labels[row.id])throw Error(started?'A watch label changed since review. Refresh the review before retrying.':'A watch label changed since review. Refresh the review before importing. No import stage was started.');chosen.set(row.id,row.expected)}return chosen;
+}
+/** Stages and individual choices are not atomic across tabs; default is always to keep local. */
+export function importBundle(profile:string,bundle:Bundle,overrides:EpisodeOverride[]=[],labelOverrides:LabelOverride[]=[]){
+ const valid=parseBundle(bundle);readSavedListForEdit(profile);getCustomLists(profile);readWatchPlan(profile);previewEpisodeImport(profile,valid);const chosen=checkOverrides(profile,valid,overrides),chosenLabels=checkLabelOverrides(profile,valid,labelOverrides);
  let completed=0;const total=valid.version===2?4:3;
- try{const titles=importTitles(profile,valid.titles);completed=1;const collections=importCollectionTransfer(profile,valid.collections);completed=2;const labels=mergeWatchPlan(profile,valid.labels);completed=3;
-  let episodes={added:0,existing:0,missing:0};
-  if(valid.version===2){const savedIds=new Set(readSavedListForEdit(profile).map(x=>x.id));for(const [id,selection] of Object.entries(valid.episodes)){if(!savedIds.has(id)){episodes.missing++;continue}if(readEpisodeSelectionForEdit(profile,id)){episodes.existing++;continue}saveEpisodeSelection(profile,id,selection);episodes.added++}completed=4}
+ try{const titles=importTitles(profile,valid.titles);completed=1;const collections=importCollectionTransfer(profile,valid.collections);completed=2;checkLabelOverrides(profile,valid,labelOverrides,true);const labels={...mergeWatchPlan(profile,valid.labels),replaced:0};for(const [id,expected] of chosenLabels){const current=readWatchPlan(profile)[id],incoming=valid.labels[id];if(current===incoming)continue;if(current!==expected)throw Error('A watch label changed since review. Refresh the review before retrying.');const update=setWatchPlan(profile,[id],incoming);if(update.skipped)throw Error('A title is no longer saved; refresh the review.');labels.replaced+=update.changed}completed=3;
+  let episodes={added:0,existing:0,missing:0,replaced:0};
+  if(valid.version===2){const savedIds=new Set(readSavedListForEdit(profile).map(x=>x.id));for(const [id,selection] of Object.entries(valid.episodes)){if(!savedIds.has(id)){episodes.missing++;continue}const current=readEpisodeSelectionForEdit(profile,id),expected=chosen.get(id);if(expected){if(sameEpisode(current,selection)){episodes.existing++;continue}if(!sameEpisode(current,expected))throw Error('An episode selection changed since review. Refresh the review before retrying.');saveEpisodeSelection(profile,id,selection);episodes.replaced++;continue}if(current){episodes.existing++;continue}saveEpisodeSelection(profile,id,selection);episodes.added++}completed=4}
   return {titles,collections,labels,episodes};
- }catch(e){const reason=e instanceof Error?e.message:'Storage error.';throw Error(`Import stopped after ${completed} of ${total} stages. ${completed?'Earlier stages may already have changed this profile.':'No import stage completed.'} ${valid.version===2&&completed===3?'Some episode selections may already have been added. ':''}You can retry this file; existing entries are kept. ${reason}`)}
+ }catch(e){const reason=e instanceof Error?e.message:'Storage error.';throw Error(`Import stopped after ${completed} of ${total} stages. ${completed?'Earlier stages may already have changed this profile.':'No import stage completed.'} ${completed===2?'Some watch labels may already have changed. ':''}${valid.version===2&&completed===3?'Some episode selections may already have been added. Selected replacements may also have been applied. ':''}You can retry this file; unselected existing entries are kept. ${reason}`)}
 }
