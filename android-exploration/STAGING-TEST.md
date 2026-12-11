@@ -22,3 +22,7 @@ The Reezn-inspired Hub-specific silent black mark-to-wordmark intro uses a 2.4-s
 ## Home featured save action (research branch)
 
 Featured Home items now offer a My List action alongside Play, using the existing profile-aware SaveButton; it follows the currently displayed hero item and wraps on small screens. This is not an offline-download feature. The adult Movies default remains unchanged. TypeScript check passed. A local mobile-sized Playwright test with mocked entertainment/discovery APIs checked Movies default, add/remove, switching hero, persistence through reload, presence in My List, and switching to Series. `browser-test/home-dynamic.js` also passed against the local app with mocked APIs. These are local browser tests, not tests of live sources, the TWA, or all profile-isolation scenarios. No production deployment.
+
+## My List categories (research branch)
+
+My List now displays direct category buttons for content actually saved, while retaining existing search and category filtering. The category resets to All if its final saved item is removed or the profile changes. Playback's Up next uses the visible filtered selection instead of all saved types. Missing thumbnails get a neutral placeholder. TypeScript and a mobile-sized local Playwright flow passed with mocked catalog APIs: film/series filtering, removal of the final item in a category, filtered queue, two-profile isolation and switching back. This does not validate live provider playback, downloads, TWA behavior or production deployment.

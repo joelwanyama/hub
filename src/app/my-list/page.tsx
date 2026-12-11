@@ -13,6 +13,7 @@ export default function MyListPage() {
   const {activeProfile}=useHub();
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [search,setSearch]=useState("");const [group,setGroup]=useState("All");
+  const categories: string[] = Array.from(new Set(items.map(categoryOf))).sort();
   const visible=items.filter(i=>(group==='All'||categoryOf(i)===group)&&`${i.title} ${i.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
@@ -26,6 +27,11 @@ export default function MyListPage() {
     };
   }, [activeProfile.id]);
 
+  useEffect(() => { setSearch(""); setGroup("All"); }, [activeProfile.id]);
+  useEffect(() => {
+    if (group !== "All" && !categories.includes(group)) setGroup("All");
+  }, [items, group]);
+
   const handleRemove = (item: DiscoverItem) => {
     toggleSavedList(item,activeProfile.id);
     setItems(getSavedList(activeProfile.id));
@@ -38,7 +44,10 @@ export default function MyListPage() {
         Your saved music, DJ mixes, podcasts, playlists, films, series, anime, sports and live TV.
       </p>
 
-      {items.length>0 && <details className="mb-6 rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Search & filters {search||group!=="All"?"· Active":""} ▾</summary><div className="mt-3 flex flex-wrap gap-2"><label className="sr-only" htmlFor="list-search">Search My List</label><input id="list-search" placeholder="Search My List" value={search} onChange={e=>setSearch(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"/><label className="sr-only" htmlFor="list-category">Category</label><select id="list-category" value={group} onChange={e=>setGroup(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"><option>All</option>{Array.from(new Set(items.map(categoryOf))).sort().map(g=><option key={g}>{g}</option>)}</select><button onClick={()=>{setSearch("");setGroup("All")}} className="text-xs underline text-zinc-400">Clear</button></div></details>}
+      {items.length > 0 && <div role="group" aria-label="Saved content categories" className="mb-4 flex gap-2 overflow-x-auto pb-2">
+        {["All", ...categories].map(category => <button key={category} type="button" onClick={() => setGroup(category)} aria-pressed={group === category} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${group === category ? "bg-white text-black" : "bg-zinc-900 text-zinc-200 border border-white/15"}`}>{category}</button>)}
+      </div>}
+      {items.length>0 && <details className="mb-6 rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Search & filters {search||group!=="All"?"· Active":""} ▾</summary><div className="mt-3 flex flex-wrap gap-2"><label className="sr-only" htmlFor="list-search">Search My List</label><input id="list-search" placeholder="Search My List" value={search} onChange={e=>setSearch(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"/><label className="sr-only" htmlFor="list-category">Category</label><select id="list-category" value={group} onChange={e=>setGroup(e.target.value)} className="rounded bg-zinc-900 px-3 py-2 text-sm"><option>All</option>{categories.map(g=><option key={g}>{g}</option>)}</select><button onClick={()=>{setSearch("");setGroup("All")}} className="text-xs underline text-zinc-400">Clear</button></div></details>}
       {items.length>0&&!visible.length&&<p className="mb-6 text-sm text-zinc-400">No saved items match these filters.</p>}
       {items.length === 0 ? (
         <div className="rounded-xl border border-white/10 bg-[#14141a] p-10 text-center">
@@ -62,18 +71,18 @@ export default function MyListPage() {
               <button
                 type="button"
                 onClick={() => {
-                  playItem(item, items);
+                  playItem(item, visible);
                 }}
                 className="w-full text-left"
               >
                 <div className="relative aspect-video w-full bg-black">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {item.id.startsWith("sports-") ? <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">⚽</div> : <img
+                  {item.id.startsWith("sports-") ? <div className="flex h-full items-center justify-center text-5xl" aria-hidden="true">⚽</div> : item.thumbnailUrl ? <img
                     src={item.thumbnailUrl}
                     alt={item.title}
                     loading="lazy"
                     className="h-full w-full object-cover transition group-hover:scale-105"
-                  />}
+                  /> : <div aria-hidden="true" className="h-full w-full bg-zinc-800" />}
                   <span className="absolute top-2 left-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                     {item.format}
                   </span>
