@@ -27,3 +27,12 @@ export function setWatchPlan(profile:string,ids:string[],status:PlanStatus|'clea
 }
 /** Explicit user-confirmed reset; removes even unreadable planning data, not My List. */
 export function clearWatchPlan(profile:string){localStorage.removeItem(key(profile));window.dispatchEvent(new Event(WATCH_PLAN_EVENT))}
+
+/** Merge only currently saved, unlabelled supported titles; never overwrite an existing label. */
+export function mergeWatchPlan(profile:string,incoming:PlanMap){
+ const plan=readWatchPlan(profile),saved=new Set(readSavedListForEdit(profile).map(x=>x.id));let added=0,existing=0,missing=0;
+ for(const [id,status] of Object.entries(incoming)){if(!canPlan(id)||!allowed.has(status))throw Error('Invalid watch plan labels.');if(!saved.has(id)){missing++;continue}if(plan[id]){existing++;continue}plan[id]=status;added++}
+ if(Object.keys(plan).length>2000)throw Error('Watch plan is full. No labels were changed.');
+ if(added){localStorage.setItem(key(profile),JSON.stringify(plan));window.dispatchEvent(new Event(WATCH_PLAN_EVENT))}
+ return {added,existing,missing};
+}
