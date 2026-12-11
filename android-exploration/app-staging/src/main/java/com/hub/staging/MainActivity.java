@@ -21,16 +21,19 @@ public final class MainActivity extends Activity {
   private boolean bound, finished, inBackground, introElapsed, disconnected;
   private CustomTabsSession readySession;
   private long introStarted;
+  private final DeferredLaunchError deferredError = new DeferredLaunchError();
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable timeout = () -> showError("Brave did not respond. Please check Brave is installed and its Custom Tabs setting is enabled.");
   private final CustomTabsServiceConnection connection = new CustomTabsServiceConnection() {
     @Override public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
-      if (finished || isFinishing()) return;
+      if (finished || isFinishing() || isDestroyed()) return;
       handler.removeCallbacks(timeout);
       try {
         client.warmup(0);
         CustomTabsSession session = client.newSession(null);
         if (session == null) { showError("Brave could not start a browser session."); return; }
+        deferredError.clear();
+        disconnected = false;
         long remaining = Math.max(0, (ValueAnimator.areAnimatorsEnabled() ? IntroView.DURATION : 0) - (android.os.SystemClock.elapsedRealtime() - introStarted));
         readySession = session;
         handler.postDelayed(() -> { introElapsed = true; launchWhenReady(); }, remaining);
@@ -61,6 +64,8 @@ public final class MainActivity extends Activity {
     super.onResume();
     if (inBackground && finished) { finish(); return; }
     inBackground = false;
+    String deferred = deferredError.take();
+    if (deferred != null && !finished) { showError(deferred); return; }
     if (disconnected && !finished) { showError("Brave disconnected. Please reopen Hub."); return; }
     launchWhenReady();
   }
@@ -81,7 +86,10 @@ public final class MainActivity extends Activity {
   }
   private void showError(String message) {
     if (finished || isFinishing()) return;
-    finished = true; handler.removeCallbacks(timeout);
-    new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager())).setMessage(message).setPositiveButton("Close", (d,w)->finish()).setOnCancelListener(d->finish()).show();
+    handler.removeCallbacks(timeout);
+    String visible = deferredError.report(inBackground, message);
+    if (visible == null) return;
+    finished = true;
+    new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager())).setMessage(visible).setPositiveButton("Close", (d,w)->finish()).setOnCancelListener(d->finish()).show();
   }
 }

@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useHub } from "@/lib/store";
 import { recordHistory } from "@/lib/history";
 import { safeCamelMatchUrl } from "@/lib/camel";
+import { useDialogBack } from "@/lib/useDialogBack";
 import type { DiscoverItem } from "@/app/api/discover/route";
 
 interface GlobalPlayerContextValue {
@@ -21,6 +22,7 @@ const GlobalPlayerContext = createContext<GlobalPlayerContextValue | null>(null)
 export function GlobalPlayerProvider({ children }: { children: React.ReactNode }) {
   const { activeProfile } = useHub();
   const [matchDetails, setMatchDetails] = useState<DiscoverItem | null>(null);
+  useDialogBack(!!matchDetails, () => setMatchDetails(null));
   const matchCloseRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!matchDetails) return;

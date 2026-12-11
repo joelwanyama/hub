@@ -7,6 +7,7 @@ import type { DiscoverItem } from '@/app/api/discover/route';
 import {readSportsFollows,toggleSportsFollow,SPORTS_FOLLOWS_EVENT,type SportsFollows} from '@/lib/sportsFollows';
 import Link from 'next/link';
 import {safeCamelMatchUrl} from '@/lib/camel';
+import {useDialogBack} from '@/lib/useDialogBack';
 
 type Match = {id:string; home:string; away:string; league:string; status:string; score:string|null; sourceDate:string|null; url:string; group:'live'|'upcoming'};
 type Tab = 'all'|'live'|'upcoming';
@@ -22,7 +23,11 @@ export default function SportsPage() {
  const [error,setError]=useState('');
  const [selected,setSelected]=useState<Match|null>(null);
  const [showCamel,setShowCamel]=useState(false);
+ useDialogBack(!!selected,()=>setSelected(null));
+ useDialogBack(showCamel,()=>setShowCamel(false));
  const camelCancelRef=useRef<HTMLButtonElement>(null);
+ const matchCloseRef=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{if(!selected)return;const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;matchCloseRef.current?.focus();const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setSelected(null)};window.addEventListener('keydown',onKey);return()=>{window.removeEventListener('keydown',onKey);previous?.focus()}},[selected]);
  useEffect(()=>{if(!showCamel)return;const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;camelCancelRef.current?.focus();const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setShowCamel(false)};window.addEventListener('keydown',onKey);return()=>{window.removeEventListener('keydown',onKey);previous?.focus()}},[showCamel]);
  const [filter,setFilter]=useState('All competitions');
  const [search,setSearch]=useState('');
@@ -73,6 +78,6 @@ export default function SportsPage() {
     </section>)}
   </>}
   {showCamel && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={()=>setShowCamel(false)}><div role="dialog" aria-modal="true" aria-label="Open Camel Live" onClick={e=>e.stopPropagation()} className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6"><h2 className="text-xl font-bold">Open Camel Live?</h2><p className="mt-4 text-sm text-zinc-400">Camel is a separate website. Video availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><a href="https://www.camel1.tv/" target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Open Camel ↗</a><button ref={camelCancelRef} type="button" onClick={()=>setShowCamel(false)} className="rounded bg-white/10 px-4 py-2 text-sm font-bold">Cancel</button></div></div></div>}
-  {selected && saved && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" aria-label="Match details" onClick={e=>e.stopPropagation()} className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6"><div className="flex justify-between gap-4"><div><p className="text-xs text-red-400">{selected.league} · {selected.status}</p><h2 className="mt-2 text-xl font-bold">{selected.home} vs {selected.away}</h2><p className="mt-2 text-sm text-zinc-400">{selected.score || (selected.sourceDate?`Source date: ${selected.sourceDate}`:'See match for time')}</p></div><button aria-label="Close match details" onClick={()=>setSelected(null)} className="self-start text-xl">✕</button></div><p className="mt-4 text-sm text-zinc-400">Hub cannot verify which live TV channels carry this match yet. Would you like to open Camel in a new tab? Video availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><a href={safeCamelMatchUrl(selected.url)} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Yes, open Camel ↗</a><SaveButton item={saved} variant="pill" /></div></div></div>}
+  {selected && saved && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" aria-label="Match details" onClick={e=>e.stopPropagation()} className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6"><div className="flex justify-between gap-4"><div><p className="text-xs text-red-400">{selected.league} · {selected.status}</p><h2 className="mt-2 text-xl font-bold">{selected.home} vs {selected.away}</h2><p className="mt-2 text-sm text-zinc-400">{selected.score || (selected.sourceDate?`Source date: ${selected.sourceDate}`:'See match for time')}</p></div><button ref={matchCloseRef} aria-label="Close match details" onClick={()=>setSelected(null)} className="self-start text-xl">✕</button></div><p className="mt-4 text-sm text-zinc-400">Hub cannot verify which live TV channels carry this match yet. Would you like to open Camel in a new tab? Video availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><a href={safeCamelMatchUrl(selected.url)} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Yes, open Camel ↗</a><SaveButton item={saved} variant="pill" /></div></div></div>}
  </main>
 }
