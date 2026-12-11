@@ -1,0 +1,10 @@
+{
+  "name": "hub-android-research-preview",
+  "main": "index.js",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "services": [
+    {"binding": "RESEARCH_WEB", "service": "hub-android-research-web"},
+    {"binding": "PRODUCTION_DATA", "service": "hub-cloudflare"}
+  ]
+}

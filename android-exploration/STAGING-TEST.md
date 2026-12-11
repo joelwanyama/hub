@@ -54,3 +54,11 @@ Featured discovery now loads catalogue and discovery feeds independently: failur
 ## Home Back context (research branch)
 
 When returning to Home with browser Back/Forward, the selected Home category for the same profile is restored from the corresponding in-session history entry. A reload, explicit Home navigation, new profile, or fresh launch still starts on Movies. Context is not stored as a lasting browsing preference. Local mobile-sized mocked Playwright passed Back after closing a player, reload, explicit Home and new-profile scenarios; it passed three repeated Back checks, dynamic Home and featured-discovery regressions, query tests and TypeScript. Player overlay and history behavior across Android Brave/TWA and other browsers remain unverified; scroll-position restoration is not claimed.
+
+## Separate web research preview
+
+Built the current research-branch frontend using OpenNext and deployed a separate worker `hub-android-research-web` with workers.dev disabled (direct URL checked 404). A new, separate read-only gateway `hub-android-research-preview` serves that frontend and forwards permitted read-only data APIs to the existing production service binding. It blocks POST and YouTube/updates APIs, strips cookies, authorization, origin/referrer and profile headers, and strips response cookies. This is public preview data: use only a test profile; no account or sensitive information. The prior Android staging gateway, live Hub worker and Vercel were not deployed or modified.
+
+Production's older entertainment API does not implement the new year filter. The research gateway returns 503 for a year-filtered request rather than misrepresent unfiltered data. The year filter was tested locally with mocks and query-unit tests, not live in this preview. The new preview is not configured for TWA/Digital Asset Links; the existing staging APK still opens the old staging origin and does not show the new frontend.
+
+Checks: build succeeded; unit test validated request routing and private header/cookie stripping; public GET home and assets returned 200, data API 200, year 503, blocked YouTube and POST 403; mobile headless browser with a test profile confirmed Movies default, year request fails closed, and empty History/My List. Real accounts, device/TWA behavior, real playback and alerts were not tested.
