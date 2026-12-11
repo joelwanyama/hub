@@ -12,6 +12,7 @@ import {authenticateCheckpoint,readCheckpoint,saveCheckpoint,clearCheckpoint} fr
 import {readSavedListForEdit} from '@/lib/myList';
 import {readWatchPlan} from '@/lib/watchPlan';
 import {makePending,authenticatePending,checkpointHash} from '@/lib/unifiedPending';
+import {makePortableArchive,inspectPortableArchive} from '../../android-exploration/sync-production/portable-archive.mjs';
 import {prepareSafety,saveSafety,clearSafetyIfSame,hasSafetyCopy,inspectSafety,restoreSafety,discardSafety,inspectImportedSafety,stageImportedSafety,type SafetyReview} from '@/lib/unifiedSafety';
 const suffix=(profile:string)=>`${profile}_unified`,cpKey=(profile:string)=>`hub_sync_checkpoint_v1_${suffix(profile)}`,pendingKey=(profile:string)=>`hub_sync_pending_v1_${profile}`;
 function requireNoSafety(profile:string){if(hasSafetyCopy(profile))throw Error('A previous local safety copy needs review first.')}
@@ -100,3 +101,7 @@ export type SafetyFileReview=Awaited<ReturnType<typeof previewSafetyFile>>;
 export function stageSafetyFile(profile:string,c0:SyncCredentials,review:SafetyFileReview,signal?:AbortSignal){return withProfileLock(profile,async()=>{requireNoPending(profile);requireNoSafety(profile);if(signal?.aborted||localStorage.getItem(cpKey(profile))!==review.checkpoint)throw Error('The checkpoint or profile changed. Review again.');await stageImportedSafety(profile,await credentials(c0),review,()=>!signal?.aborted&&!hasUnifiedPending(profile)&&localStorage.getItem(cpKey(profile))===review.checkpoint)})}
 
 export function exportUnifiedSafety(profile:string,c0:SyncCredentials){return withProfileLock(profile,async()=>inspectSafety(profile,await credentials(c0)))}
+
+/** Opt-in preview only: export and inspect an encrypted remote archive; neither mutates data. */
+export function exportUnifiedArchive(profile:string,c0:SyncCredentials,remote:Remote){return withProfileLock(profile,async()=>{requireNoSafety(profile);requireNoPending(profile);const c=await credentials(c0);const current=await checkRemote(c);if(!current||current.revision!==remote.revision||current.epoch!==remote.epoch||current.sequence!==remote.sequence||current.encrypted!==remote.encrypted)throw Error('The remote vault changed. Check it again before exporting.');return makePortableArchive({revision:current.revision,epoch:current.epoch,sequence:current.sequence,encrypted:current.encrypted},c0.recoveryKey,encrypted=>decrypt(c,encrypted))})}
+export function inspectUnifiedArchive(profile:string,c0:SyncCredentials,raw:string){return withProfileLock(profile,async()=>{requireNoSafety(profile);requireNoPending(profile);const c=await credentials(c0);return inspectPortableArchive(raw,c0.recoveryKey,encrypted=>decrypt(c,encrypted))})}
