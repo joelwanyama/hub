@@ -5,7 +5,7 @@ import {clearAllNativeProgress} from '@/lib/nativeProgress';
 export function removeProfileLocalData(profile:string){
  clearAllNativeProgress(profile); // Prevent a still-mounted native player from recreating its position.
  const exact=new Set([
-  `hub_history_v1_${profile}`,`hub_discover_mylist_v1_${profile}`,`hub_taste_v1_${profile}`,
+  `hub_history_v1_${profile}`,`hub_history_paused_v1_${profile}`,`hub_discover_mylist_v1_${profile}`,`hub_taste_v1_${profile}`,
   `hub_music_asked_v1_${profile}`,`hub_native_progress_v1_${profile}`,`hub_data_saver_${profile}`,
   `hub_content_alerts_${profile}`,`hub_alert_seen_${profile}`,`hub_sports_follows_v1_${profile}`,`hub_sports_seen_v1_${profile}`
  ]);
