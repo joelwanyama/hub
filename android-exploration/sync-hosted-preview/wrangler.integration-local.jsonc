@@ -1,0 +1,11 @@
+{
+  // Test fixture credentials and endpoints are public. Never deploy this harness.
+  "name": "hub-sync-preview-integration-local-test",
+  "main": "local-integrated-test.mjs",
+  "compatibility_date": "2026-11-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"LOCAL_INTEGRATION_ONLY":"yes"},
+  "durable_objects": {"bindings":[{"name":"BUDGET","class_name":"PreviewBudget"},{"name":"VAULT","class_name":"SyncVault"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["PreviewBudget","SyncVault"]}]
+}

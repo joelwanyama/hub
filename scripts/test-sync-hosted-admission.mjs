@@ -14,8 +14,8 @@ for(const [path,o,e] of [
  [undefined,opts({headers:{authorization:`Bearer ${verifier}`,'x-hub-sync-invitation':invite,origin:'https://evil.example'}}),env],
  [undefined,opts({method:'PUT',headers:{authorization:`Bearer ${verifier}`,'x-hub-sync-invitation':invite,'content-type':'application/json'},body:'{}'}),env],
  [undefined,opts({method:'DELETE',headers:{authorization:`Bearer ${verifier}`,'x-hub-sync-invitation':invite,origin}}),env], [undefined,opts({method:'POST'}),env],
- ]) {const before=calls.length;assert.equal((await go(path,o,e)).status,404);assert.equal(calls.length,before)}
-assert.equal((await admitSyncPreview(new Request(`https://other.example/api/sync-preview/${account}`,opts()),env)).status,404);
+ ]) {const before=calls.length;assert.equal((await go(path,o,e)).status,403);assert.equal(calls.length,before)}
+assert.equal((await admitSyncPreview(new Request(`https://other.example/api/sync-preview/${account}`,opts()),env)).status,403);
 assert.equal((await go(undefined,opts(),{...env,SYNC_PREVIEW_VAULT:{fetch(){throw Error('secret backend detail')}}})).status,503);
 assert.equal((await go(undefined,opts(),{...env,SYNC_PREVIEW_BUDGET:{fetch(){throw Error('budget failure')}}})).status,503);
 assert.equal((await go(undefined,opts(),{...env,SYNC_PREVIEW_BUDGET:{async fetch(){return new Response(null,{status:429})}}})).status,429);

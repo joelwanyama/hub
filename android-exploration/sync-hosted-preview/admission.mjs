@@ -1,7 +1,7 @@
 // Experimental service-binding admission layer. Not connected to the public preview.
 // A shared invitation is a test-environment gate, NOT user identity or production auth.
 const HEX64=/^[a-f0-9]{64}$/;
-const blocked=()=>new Response(JSON.stringify({error:'Not found'}),{status:404,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
+const blocked=()=>new Response(JSON.stringify({error:'Sync preview access denied'}),{status:403,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const unavailable=()=>new Response(JSON.stringify({error:'Sync preview unavailable'}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
 function same(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 function configuration(env){
