@@ -12,7 +12,7 @@ import {authenticateCheckpoint,readCheckpoint,saveCheckpoint,clearCheckpoint} fr
 import {readSavedListForEdit} from '@/lib/myList';
 import {readWatchPlan} from '@/lib/watchPlan';
 import {makePending,authenticatePending,checkpointHash} from '@/lib/unifiedPending';
-import {prepareSafety,saveSafety,clearSafetyIfSame,hasSafetyCopy,inspectSafety,restoreSafety,discardSafety,type SafetyReview} from '@/lib/unifiedSafety';
+import {prepareSafety,saveSafety,clearSafetyIfSame,hasSafetyCopy,inspectSafety,restoreSafety,discardSafety,inspectImportedSafety,stageImportedSafety,type SafetyReview} from '@/lib/unifiedSafety';
 const suffix=(profile:string)=>`${profile}_unified`,cpKey=(profile:string)=>`hub_sync_checkpoint_v1_${suffix(profile)}`,pendingKey=(profile:string)=>`hub_sync_pending_v1_${profile}`;
 function requireNoSafety(profile:string){if(hasSafetyCopy(profile))throw Error('A previous local safety copy needs review first.')}
 function requireNoPending(profile:string){if(localStorage.getItem(pendingKey(profile))!==null)throw Error('A previous unified upload needs review. Check its outcome or explicitly discard the recovery record first.')}
@@ -90,5 +90,11 @@ export function discardUnifiedPending(profile:string){return withProfileLock(pro
 
 export {hasSafetyCopy};
 export function reviewUnifiedSafety(profile:string,c0:SyncCredentials){return withProfileLock(profile,async()=>{requireNoPending(profile);return inspectSafety(profile,await credentials(c0))})}
-export function restoreUnifiedSafety(profile:string,review:SafetyReview){return withProfileLock(profile,()=>{requireNoPending(profile);return restoreSafety(profile,review)})}
-export function discardUnifiedSafety(profile:string){return withProfileLock(profile,()=>{requireNoPending(profile);discardSafety(profile)})}
+export function restoreUnifiedSafety(profile:string,review:SafetyReview,signal?:AbortSignal){return withProfileLock(profile,()=>{if(signal?.aborted)throw Error('Profile changed. No restore was attempted.');requireNoPending(profile);return restoreSafety(profile,review)})}
+export function discardUnifiedSafety(profile:string,signal?:AbortSignal){return withProfileLock(profile,()=>{if(signal?.aborted)throw Error('Profile changed. No safety copy was discarded.');requireNoPending(profile);discardSafety(profile)})}
+
+export function previewSafetyFile(profile:string,c0:SyncCredentials,text:string){return withProfileLock(profile,async()=>{requireNoPending(profile);requireNoSafety(profile);const cp=localStorage.getItem(cpKey(profile)),review=await inspectImportedSafety(profile,await credentials(c0),text);if(localStorage.getItem(cpKey(profile))!==cp||hasSafetyCopy(profile)||hasUnifiedPending(profile))throw Error('Recovery state changed. Review again.');return {...review,checkpoint:cp}})}
+export type SafetyFileReview=Awaited<ReturnType<typeof previewSafetyFile>>;
+export function stageSafetyFile(profile:string,c0:SyncCredentials,review:SafetyFileReview,signal?:AbortSignal){return withProfileLock(profile,async()=>{requireNoPending(profile);requireNoSafety(profile);if(signal?.aborted||localStorage.getItem(cpKey(profile))!==review.checkpoint)throw Error('The checkpoint or profile changed. Review again.');await stageImportedSafety(profile,await credentials(c0),review,()=>!signal?.aborted&&!hasUnifiedPending(profile)&&localStorage.getItem(cpKey(profile))===review.checkpoint)})}
+
+export function exportUnifiedSafety(profile:string,c0:SyncCredentials){return withProfileLock(profile,async()=>inspectSafety(profile,await credentials(c0)))}
