@@ -3,7 +3,7 @@ import {HorizontalTabs} from './HorizontalTabs';
 import Link from 'next/link';import {usePathname} from 'next/navigation';
 const sections=[
  {test:(p:string)=>['music','mixes','playlists','podcasts'].some(x=>p===`/browse/${x}`)||p==='/youtube-library',label:'Music sections',links:[['Tracks','/browse/music'],['DJ Mixes','/browse/mixes'],['Playlists','/browse/playlists'],['Podcasts','/browse/podcasts'],['YouTube Library','/youtube-library']]},
- {test:(p:string)=>['films','series','anime','new-popular'].some(x=>p===`/browse/${x}`),label:'Watch sections',links:[['Films','/browse/films'],['Series','/browse/series'],['Anime','/browse/anime'],['New & Popular','/browse/new-popular']]},
+ {test:(p:string)=>['films','series','anime','new-popular'].some(x=>p===`/browse/${x}`)||p==='/episodes',label:'Watch sections',links:[['Films','/browse/films'],['Series','/browse/series'],['Anime','/browse/anime'],['New & Popular','/browse/new-popular'],['My episodes','/episodes']]},
  {test:(p:string)=>p==='/sports'||p==='/matches'||p==='/collections/wrestling',label:'Sports sections',links:[['Live channels','/sports'],['Matches','/matches'],['Wrestling','/collections/wrestling']]},
  {test:(p:string)=>p==='/collections/stem'||p==='/collections/natgeo',label:'Explore sections',links:[['STEM','/collections/stem'],['Nat Geo','/collections/natgeo']]},
  ];
