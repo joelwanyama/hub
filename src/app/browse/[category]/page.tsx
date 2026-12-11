@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getCategory } from "@/lib/categories";
@@ -8,6 +8,7 @@ import type { DiscoverItem } from "@/app/api/discover/route";
 import type { EntertainmentItem } from "@/app/api/entertainment/route";
 import {useHub} from "@/lib/store";
 import {readTaste} from "@/lib/taste";
+import { EntertainmentDetails } from "@/components/EntertainmentDetails";
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 import {SourceControls,useSources} from "@/components/SourceControls";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
@@ -37,6 +38,9 @@ export default function BrowseCategoryPage() {
   const { playItem } = useGlobalPlayer();
   const {activeProfile}=useHub();
 
+  const [details,setDetails]=useState<EntertainmentItem|null>(null);
+  const closeDetails=useCallback(()=>setDetails(null),[]);
+  useEffect(()=>setDetails(null),[activeProfile.id,category]);
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -215,19 +219,14 @@ export default function BrowseCategoryPage() {
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {entertainmentItems.map((item) => (
-                  <div
-                    key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } }}
-                    onClick={() => {
+                  <div key={item.id} className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]">
+                  <button type="button" aria-label={`Play ${item.title}`} className="block w-full text-left" onClick={() => {
                       const selected = playableEntertainment(item);
                       if (selected) {
                         const queue = entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null);
                         playItem(selected, queue);
                       }
                     }}
-                    className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
                   >
                     <div className="relative aspect-[2/3] w-full bg-zinc-900">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -247,7 +246,7 @@ export default function BrowseCategoryPage() {
                     <div className="p-2.5">
                       <p className="truncate text-xs font-bold text-white">{item.title}</p>
                       <p className="truncate text-[11px] text-zinc-400">{item.subtitle}{item.year ? ` · ${item.year}` : ""}</p>
-                    </div>
+                    </div></button><div className="px-2.5 pb-2.5"><button type="button" aria-label={`Details: ${item.title}`} onClick={()=>setDetails(item)} className="rounded bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">Details</button></div>
                   </div>
                 ))}
               </div>
@@ -307,6 +306,7 @@ export default function BrowseCategoryPage() {
       )}
 
       </>}
+      {details&&<EntertainmentDetails item={details} queue={entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null)} onClose={closeDetails}/>}
     </div>
   );
 }

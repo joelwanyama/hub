@@ -9,13 +9,20 @@ export function useDialogBack(open: boolean, dismiss: () => void) {
     if (!open) return;
     const token = `hub-dialog-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const url = location.href;
-    history.pushState({...history.state, hubDialog:token}, '', url);
-    const pop = () => {if (history.state?.hubDialog !== token) onDismiss.current()};
+    // Defer the entry so React Strict Mode's setup/cleanup rehearsal cannot
+    // schedule an asynchronous Back against the real dialog's new entry.
+    let installed = false;
+    const timer = window.setTimeout(() => {
+      history.pushState({...history.state, hubDialog:token}, '', url);
+      installed = true;
+    }, 0);
+    const pop = () => {if (installed && history.state?.hubDialog !== token) onDismiss.current()};
     window.addEventListener('popstate', pop);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener('popstate', pop);
       // A button/Escape dismissal should remove our own history entry as well.
-      if (location.href === url && history.state?.hubDialog === token) history.back();
+      if (installed && location.href === url && history.state?.hubDialog === token) history.back();
     };
   }, [open]);
 }

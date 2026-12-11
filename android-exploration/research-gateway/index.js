@@ -13,7 +13,8 @@ export default {async fetch(req,env) {
   // Year-filtered metadata uses the isolated research backend; the production
   // data service does not yet implement this filter.
   const researchYear=url.pathname==='/api/entertainment' && url.searchParams.has('year');
-  const productionApi=url.pathname.startsWith('/api/') && !researchYear;
+  const researchTitle=/^\/api\/title\//.test(url.pathname);
+  const productionApi=url.pathname.startsWith('/api/') && !researchYear && !researchTitle;
   const origin=productionApi?DATA:WEB;
   const headers=new Headers(req.headers);
   for(const name of ['cookie','authorization','proxy-authorization','x-hub-profile','host','referer','origin']) headers.delete(name);
