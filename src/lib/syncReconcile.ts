@@ -1,6 +1,6 @@
 "use client";
 import {makeBundleWithEpisodes,parseBundle,encryptBundle,importBundle,type Bundle} from '@/lib/encryptedTransfer';
-import {uploadEncrypted,type SyncCredentials} from '@/lib/syncLab';
+import {uploadEncryptedWithReceipt,type SyncCredentials} from '@/lib/syncLab';
 import type {PlanStatus} from '@/lib/watchPlan';
 import {readEpisodeSelectionForEdit,type EpisodeSelection} from '@/lib/episodeSelection';
 
@@ -21,7 +21,7 @@ export function reconcileBundles(localInput:Bundle,remoteInput:Bundle){
 }
 // A previously removed title can still have an unsaved local selection. Capture it too:
 // importing the title must not replace that choice or produce a misleading preview.
-function orphanSelections(profile:string,local:Bundle,remote:Bundle){const saved=new Set(local.titles.titles.map(t=>t.id)),result:Record<string,EpisodeSelection|null>={};for(const title of remote.titles.titles)if(!saved.has(title.id)&&/^tmdb-(?:tv|anime)-[1-9]\d{0,9}$/.test(title.id))result[title.id]=readEpisodeSelectionForEdit(profile,title.id);return result}
+export function orphanSelections(profile:string,local:Bundle,remote:Bundle){const saved=new Set(local.titles.titles.map(t=>t.id)),result:Record<string,EpisodeSelection|null>={};for(const title of remote.titles.titles)if(!saved.has(title.id)&&/^tmdb-(?:tv|anime)-[1-9]\d{0,9}$/.test(title.id))result[title.id]=readEpisodeSelectionForEdit(profile,title.id);return result}
 export function previewReconcile(profile:string,remoteInput:Bundle){
  const remote=parseBundle(remoteInput),snapshot=makeBundleWithEpisodes(profile),orphans=orphanSelections(profile,snapshot.bundle,remote),merged=reconcileBundles(snapshot.bundle,remote);
  if(merged.bundle.version!==2)throw Error('Unsupported merge.');
@@ -40,5 +40,5 @@ export async function applyReconcile(c:SyncCredentials,profile:string,revision:s
  const target=JSON.stringify(preview.bundle);if(JSON.stringify(makeBundleWithEpisodes(profile).bundle)!==target)throw Error('The local library changed during merge. Some local changes may have applied; no upload was attempted. Compare again.');
  let encrypted:string;try{encrypted=await encryptBundle(preview.bundle,c.recoveryKey)}catch(e){throw Error(`Local merge applied, but encryption failed; no upload was attempted. ${e instanceof Error?e.message:''}`)}
  if(JSON.stringify(makeBundleWithEpisodes(profile).bundle)!==target)throw Error('The local library changed during encryption. Local merge was applied; no upload was attempted. Compare again.');
- try{const result=await uploadEncrypted(c,encrypted,revision,signal);return result}catch(e){throw Error(`Local merge was applied, but remote upload was not confirmed. Check the lab copy before retrying. ${e instanceof Error?e.message:''}`)}
+ try{const result=await uploadEncryptedWithReceipt(c,encrypted,revision,signal);return {...result,encrypted}}catch(e){throw Error(`Local merge was applied, but remote upload was not confirmed. Check the lab copy before retrying. ${e instanceof Error?e.message:''}`)}
 }
