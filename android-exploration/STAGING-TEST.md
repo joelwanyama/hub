@@ -620,3 +620,5 @@ An isolated account-session transport was added explicitly; account 404s fail cl
 At the user's request, the uploaded `hub-sync-private-test-access.txt` and the same-named workspace copy were deleted. This does not rotate the underlying synthetic preview access code or recovery key, nor does it guarantee deletion from conversation history or previous snapshots; rotate the credentials separately if they may have been exposed.
 
 The staged account gateway was subsequently redeployed as `d6884ee9-ec99-4cef-8107-cd8fe7899aa2` to correct the test gate wording to describe synthetic sync rather than identity alone.
+
+After the user rechecked and saved the staging redirect URI on the matching Google OAuth client, a new unauthenticated hosted browser navigation reached Google's normal “Email or phone” sign-in prompt rather than `redirect_uri_mismatch`. No Google account credentials were entered and no real user authorization/callback has been completed, so this confirms redirect acceptance only, not end-to-end login or account sync.
