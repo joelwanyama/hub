@@ -6,13 +6,13 @@ import {readSavedListForEdit} from '@/lib/myList';
 import {getCustomLists} from '@/lib/customLists';
 
 // An encrypted, partial *manual* transfer. No stream URLs, accounts, profile IDs, history or positions; allowlisted TMDB poster URLs may be included.
-type Bundle={format:'hub-portable-library';version:1;titles:ReturnType<typeof parseTitles>;collections:ReturnType<typeof parseCollectionTransfer>;labels:PlanMap};
+export type Bundle={format:'hub-portable-library';version:1;titles:ReturnType<typeof parseTitles>;collections:ReturnType<typeof parseCollectionTransfer>;labels:PlanMap};
 type Envelope={format:'hub-encrypted-transfer';version:1;kdf:'PBKDF2-SHA256';iterations:310000;cipher:'AES-256-GCM';salt:string;iv:string;data:string};
 const iterations=310000,maxFile=1_500_000,aad=new TextEncoder().encode('hub-encrypted-transfer-v1');
 const bytesToBase64=(data:Uint8Array)=>{let s='';for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));return btoa(s)};
 function base64ToBytes(s:unknown,max:number){if(typeof s!=='string'||s.length>Math.ceil(max/3)*4||s.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))throw Error('Invalid encrypted transfer file.');try{return Uint8Array.from(atob(s),x=>x.charCodeAt(0))}catch{throw Error('Invalid encrypted transfer file.')}}
 async function derive(password:string,salt:Uint8Array){if(!globalThis.crypto?.subtle)throw Error('Encryption is not available in this browser.');const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt as BufferSource,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-function parseBundle(value:unknown):Bundle{
+export function parseBundle(value:unknown):Bundle{
  if(!value||typeof value!=='object')throw Error('Invalid transfer content.');const v=value as Record<string,unknown>;
  if(v.format!=='hub-portable-library'||v.version!==1)throw Error('Unsupported transfer content.');
  const titles=parseTitles(JSON.stringify(v.titles)),collections=parseCollectionTransfer(JSON.stringify(v.collections)),ids=new Set(titles.titles.map(x=>x.id));
