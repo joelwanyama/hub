@@ -20,3 +20,19 @@ export function renameCustomList(profile:string,id:string,name:string){const n=n
 export function deleteCustomList(profile:string,id:string){const lists=read(profile);if(!lists.some(x=>x.id===id))throw Error('This collection no longer exists.');write(profile,lists.filter(x=>x.id!==id))}
 export function addToCustomList(profile:string,id:string,items:string[]){const lists=read(profile),list=lists.find(x=>x.id===id);if(!list)throw Error('This collection no longer exists.');if(items.some(x=>!validId(x)))throw Error('Invalid saved item. No changes were made.');const ids=new Set(list.items),fresh=Array.from(new Set(items)).filter(x=>!ids.has(x));if(list.items.length+fresh.length>500)throw Error('This collection can hold up to 500 items. No changes were made.');if(fresh.length){list.items.push(...fresh);write(profile,lists)}return {added:fresh.length,existing:new Set(items).size-fresh.length}}
 export function removeFromCustomList(profile:string,id:string,items:string[]){const lists=read(profile),list=lists.find(x=>x.id===id);if(!list)throw Error('This collection no longer exists.');const selected=new Set(items);const old=list.items.length;list.items=list.items.filter(x=>!selected.has(x));if(list.items.length!==old)write(profile,lists);return old-list.items.length}
+
+/** Merge a validated portable set as one localStorage write, against the latest profile state. */
+export function mergePortableCollections(profile:string,incoming:{name:string;items:string[]}[],savedIds:Set<string>){
+ const lists=read(profile),names=new Set<string>();
+ for(const list of lists){const key=list.name.trim().toLocaleLowerCase();if(names.has(key))throw Error('Existing collections contain duplicate names. No changes were made.');names.add(key)}
+ let created=0,merged=0,added=0,already=0,missing=0;
+ for(const candidate of incoming){
+  const name=candidate.name.trim();if(!name||name.length>60||!Array.isArray(candidate.items)||candidate.items.length>500)throw Error('Invalid collection. No changes were made.');
+  let list=lists.find(x=>x.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase());
+  if(!list){if(lists.length>=20)throw Error('Import would exceed 20 collections. No changes were made.');list={id:crypto.randomUUID(),name,items:[]};lists.push(list);created++}else merged++;
+  const existing=new Set(list.items);
+  for(const id of candidate.items){if(!validId(id)||!/^tmdb-(movie|tv|anime)-\d{1,10}$/.test(id))throw Error('Invalid title reference. No changes were made.');if(!savedIds.has(id)){missing++;continue}if(existing.has(id)){already++;continue}if(list.items.length>=500)throw Error('Import would exceed 500 items in a collection. No changes were made.');list.items.push(id);existing.add(id);added++}
+ }
+ if(created||added)write(profile,lists);
+ return {created,merged,added,already,missing};
+}
