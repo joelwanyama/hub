@@ -50,3 +50,7 @@ When an anime title changes, the alternate-title lookup now clears the previous 
 ## Featured partial-source recovery (research branch)
 
 Featured discovery now loads catalogue and discovery feeds independently: failure of one no longer erases usable results from the other. If at least one yields items, those are shown without exposing a source-failure message; if no items remain and a request failed, an honest general error is shown. Empty success is distinct. Local mocked mobile tests passed either feed failing, both failing, and no stale results after topic changes; featured-context, year-filter, anime safety and TypeScript regressions passed. This does not establish whether any external video can actually play or guarantee ad-free playback.
+
+## Home Back context (research branch)
+
+When returning to Home with browser Back/Forward, the selected Home category for the same profile is restored from the corresponding in-session history entry. A reload, explicit Home navigation, new profile, or fresh launch still starts on Movies. Context is not stored as a lasting browsing preference. Local mobile-sized mocked Playwright passed Back after closing a player, reload, explicit Home and new-profile scenarios; it passed three repeated Back checks, dynamic Home and featured-discovery regressions, query tests and TypeScript. Player overlay and history behavior across Android Brave/TWA and other browsers remain unverified; scroll-position restoration is not claimed.

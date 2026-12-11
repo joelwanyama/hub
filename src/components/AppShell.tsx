@@ -1,6 +1,7 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
+import {clearHomeReturn, observeHomeHistoryReturn} from "@/lib/homeReturn";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { HubProvider, useHub } from "@/lib/store";
@@ -20,6 +21,11 @@ import { PushPreferenceSync } from "./PushPreferenceSync";
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { activeProfile, hydrated, needsSetup } = useHub();
+  useEffect(() => {
+    window.addEventListener('popstate', observeHomeHistoryReturn);
+    return () => window.removeEventListener('popstate', observeHomeHistoryReturn);
+  }, []);
+  useEffect(() => { if (pathname !== '/' && window.location.pathname !== '/') clearHomeReturn(); }, [pathname]);
   const restricted = activeProfile.isKids && !["/", "/profiles", "/kids"].includes(pathname);
   const hideChrome = pathname.startsWith("/watch") || pathname.startsWith("/profiles");
 
