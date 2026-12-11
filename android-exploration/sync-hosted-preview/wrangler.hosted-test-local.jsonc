@@ -1,0 +1,11 @@
+{
+  // Local testing only: all credentials and accounts below are public fixtures. Never deploy.
+  "name":"hub-sync-preview-hosted-shape-local-test",
+  "main":"hosted-service.mjs",
+  "compatibility_date":"2026-11-28",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"SYNC_PREVIEW_MODE":"invitation-v1","SYNC_PREVIEW_ORIGIN":"http://localhost:3119","SYNC_PREVIEW_INVITE":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","SYNC_PREVIEW_GATEWAY_SECRET":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","SYNC_PREVIEW_ACCOUNTS":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "durable_objects":{"bindings":[{"name":"SYNC_PREVIEW_BUDGET_DO","class_name":"PreviewBudget"},{"name":"SYNC_PREVIEW_VAULT_DO","class_name":"SyncVault"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["PreviewBudget","SyncVault"]}]
+}

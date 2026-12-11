@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {bridgeSyncPreview} from '../android-exploration/sync-hosted-preview/gateway-bridge.mjs';
+import service from '../android-exploration/sync-hosted-preview/hosted-service.mjs';
+const secret='d'.repeat(64),acc='a'.repeat(64),origin='https://preview.example';let captured;
+const env={SYNC_PREVIEW_GATEWAY_SECRET:secret,SYNC_PREVIEW_SERVICE:{async fetch(r){captured=r;return new Response('{}',{status:200,headers:{'set-cookie':'bad','location':'https://bad.example'}})}}};
+const request=(path,headers={})=>new Request(origin+path,{headers:{authorization:`Bearer ${'e'.repeat(64)}`,'x-hub-sync-invitation':'c'.repeat(64),cookie:'private',...headers}});
+let r=await bridgeSyncPreview(request(`/api/sync-preview/${acc}`,{'x-hub-internal-gateway':'f'.repeat(64)}),env);assert.equal(r.status,200);assert.equal(captured.headers.get('x-hub-internal-gateway'),secret);assert.equal(captured.headers.get('cookie'),null);assert.equal(r.headers.get('set-cookie'),null);assert.equal(r.headers.get('location'),null);
+assert.equal((await bridgeSyncPreview(request(`/api/sync-preview/${acc}?x=1`),env)).status,404);assert.equal((await bridgeSyncPreview(request('/api/other'),env)).status,404);assert.equal((await bridgeSyncPreview(request(`/api/sync-preview/${acc}`),{...env,SYNC_PREVIEW_GATEWAY_SECRET:''})).status,503);
+assert.equal((await service.fetch(request(`/api/sync-preview/${acc}`,{'x-hub-internal-gateway':'f'.repeat(64)}),{SYNC_PREVIEW_GATEWAY_SECRET:secret})).status,403);
+assert.equal((await service.fetch(request(`/api/sync-preview/${acc}`,{'x-hub-internal-gateway':secret}),{SYNC_PREVIEW_GATEWAY_SECRET:secret,SYNC_PREVIEW_INVITE:secret,SYNC_PREVIEW_BUDGET_DO:{},SYNC_PREVIEW_VAULT_DO:{}})).status,403);
+console.log('PASS: gateway bridge replaces spoofed internal secret, strips headers, rejects unexpected routes and fails closed');
