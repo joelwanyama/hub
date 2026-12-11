@@ -23,6 +23,13 @@ const CATEGORY_OPTIONS: Record<string, string[]> = {
   "new-popular": ["Trending", "Music", "Mixes", "Films", "Series", "Anime"],
 };
 
+function playableEntertainment(item: EntertainmentItem): DiscoverItem | null {
+  if (!item.trailerEmbedUrl) return null;
+  return {id:item.id, kind:"video", format:"video", title:item.title, creator:item.subtitle,
+    thumbnailUrl:item.backdropUrl || item.posterUrl, durationLabel:item.score || "Video",
+    viewCount:"", embedUrl:item.trailerEmbedUrl, watchUrl:item.trailerEmbedUrl};
+}
+
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
   const category = params?.category || "";
@@ -33,6 +40,7 @@ export default function BrowseCategoryPage() {
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
@@ -52,6 +60,7 @@ export default function BrowseCategoryPage() {
     }
     let cancelled = false;
     setLoading(true);
+    setLoadError(false);
 
     let activeGenre = "";
     try {
@@ -80,6 +89,7 @@ export default function BrowseCategoryPage() {
           const res = await fetch(
             `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}&private=1`
           );
+          if (!res.ok) throw new Error("Featured request failed");
           const data = await res.json();
           if (!cancelled) {
             setEntertainmentItems([]);
@@ -87,8 +97,8 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "anime") {
           const [animeRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=anime&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
+            fetch(`/api/entertainment?category=anime&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(animeRes.items) ? animeRes.items : []);
@@ -96,8 +106,8 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "series" || config!.slug === "new-popular") {
           const [tvRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
+            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(tvRes.items) ? tvRes.items : []);
@@ -105,8 +115,8 @@ export default function BrowseCategoryPage() {
           }
         } else if (config!.slug === "films") {
           const [filmRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
+            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
+            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => { if (!r.ok) throw new Error("Featured request failed"); return r.json(); }),
           ]);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(filmRes.items) ? filmRes.items : []);
@@ -114,7 +124,7 @@ export default function BrowseCategoryPage() {
           }
         }
       } catch {
-        // ignore
+        if (!cancelled) { setEntertainmentItems([]); setDiscoverItems([]); setLoadError(true); }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -180,7 +190,7 @@ export default function BrowseCategoryPage() {
       {ready&&enabled.featured&&<>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
-        <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Featured topics">
+        <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Featured topics">
           {CATEGORY_OPTIONS[config.slug].map((opt) => {
             const active =
               (opt === "Trending" && !customFilter) ||
@@ -190,6 +200,7 @@ export default function BrowseCategoryPage() {
                 key={opt}
                 type="button"
                 onClick={() => setCustomFilter(opt === "Trending" ? "" : opt)}
+                aria-pressed={active}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? "bg-white text-black"
@@ -211,10 +222,11 @@ export default function BrowseCategoryPage() {
         </div>
       ) : (
         <div className="space-y-10 mt-6">
+          {loadError ? <p role="status" className="text-sm text-zinc-400">Featured results could not load. Try again or choose another topic.</p> : !entertainmentItems.length && !discoverItems.length && <p role="status" className="text-sm text-zinc-400">No featured results are available for this selection. Try another topic or clear the filter.</p>}
           {entertainmentItems.length > 0 && (
             <section>
               <h2 className="text-lg font-bold text-white mb-3">
-                Trending {category === "films" ? "Films" : "Anime & Series"}
+                {customFilter ? `${customFilter} · ` : ""}{category === "films" ? "Films" : category === "series" ? "Series" : category === "anime" ? "Anime" : "Series"}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {entertainmentItems.map((item) => (
@@ -224,31 +236,22 @@ export default function BrowseCategoryPage() {
                     tabIndex={0}
                     onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } }}
                     onClick={() => {
-                      if (item.trailerEmbedUrl) {
-                        playItem({
-                          id: item.id,
-                          kind: "video",
-                          format: "video",
-                          title: item.title,
-                          creator: item.subtitle,
-                          thumbnailUrl: item.backdropUrl || item.posterUrl,
-                          durationLabel: item.score || "Trailer",
-                          viewCount: "",
-                          embedUrl: item.trailerEmbedUrl,
-                          watchUrl: item.trailerEmbedUrl,
-                        });
+                      const selected = playableEntertainment(item);
+                      if (selected) {
+                        const queue = entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null);
+                        playItem(selected, queue);
                       }
                     }}
                     className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
                   >
                     <div className="relative aspect-[2/3] w-full bg-zinc-900">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      {item.posterUrl && <img
                         src={item.posterUrl}
                         alt={item.title}
                         loading="lazy"
                         className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
+                      />}
                       {item.releaseDate && item.releaseDate > new Date().toISOString().slice(0,10) && <span className="absolute top-2 left-2 rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-bold text-white">UPCOMING</span>}
                       {item.score && (
                         <span className="absolute top-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-green-400">

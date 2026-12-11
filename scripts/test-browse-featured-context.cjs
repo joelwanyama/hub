@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');const assert=require('assert');
+(async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{
+const p=await b.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}), errors=[], requests=[];
+p.on('pageerror',e=>errors.push(e.message));
+await p.route('**/api/entertainment?*',r=>{const u=new URL(r.request().url()),category=u.searchParams.get('category'),filter=u.searchParams.get('filter')||'';requests.push({category,filter});if(filter==='Thriller')return r.abort('failed');let items=[];if(category==='films'&&filter==='Action'){items=['One','Two'].map((name,i)=>({id:`tmdb-movie-${i+1}`,kind:'film',title:`Action ${name}`,subtitle:'Film',posterUrl:'',backdropUrl:'',trailerEmbedUrl:`https://example.com/${i}`,year:2020,score:null}));}else if(category==='series')items=[{id:'tmdb-tv-5',kind:'series',title:'Series One',subtitle:'Series',posterUrl:'',backdropUrl:'',trailerEmbedUrl:'https://example.com/show',year:null,score:null}];return r.fulfill({contentType:'application/json',body:JSON.stringify({items})})});
+await p.route('**/api/discover?*',r=>r.fulfill({contentType:'application/json',body:'{"items":[]}'}));
+await p.goto('http://localhost:3114/');await p.getByLabel('Your name').fill('Tester');await p.getByRole('button',{name:'Create profile'}).click();await p.goto('http://localhost:3114/browse/films');
+const topics=p.getByRole('group',{name:'Featured topics'});await topics.getByRole('button',{name:'Action',exact:true}).click();await p.getByText('Action One',{exact:true}).waitFor();assert.equal(await topics.getByRole('button',{name:'Action',exact:true}).getAttribute('aria-pressed'),'true');await p.getByRole('heading',{name:'Action · Films'}).waitFor();assert(requests.some(r=>r.category==='films'&&r.filter==='Action'));
+await p.getByText('Action One',{exact:true}).click();await p.getByRole('button',{name:'Minimize player'}).click();await p.getByRole('button',{name:'Up next'}).click();await p.getByText('Action Two',{exact:true}).last().waitFor();await p.getByRole('button',{name:'Close mini player'}).click();
+await topics.getByRole('button',{name:'Comedy',exact:true}).click();await p.getByText('No featured results are available for this selection.',{exact:false}).waitFor();
+await topics.getByRole('button',{name:'Thriller',exact:true}).click();await p.getByText('Featured results could not load.',{exact:false}).waitFor();
+await p.goto('http://localhost:3114/browse/series');await p.getByText('Series One',{exact:true}).waitFor();await p.getByRole('heading',{name:'Series',exact:true}).last().waitFor();assert(requests.some(r=>r.category==='series'));
+assert.deepEqual(errors,[]);console.log('PASS: topic context, pressed states, matching queue, empty state and series labels');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

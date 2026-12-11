@@ -30,3 +30,7 @@ My List now displays direct category buttons for content actually saved, while r
 ## Recently opened (research branch)
 
 History now has direct category buttons for types present, retaining existing search/filter controls and the explicit warning that exact playback progress may not be recorded. Its filtered set is the Up next queue; switching profiles or removing the last item of a category resets invalid filters. Missing images use a neutral placeholder. TypeScript and mocked mobile Playwright passed category switching, filtered queue, removal, category reset and two-profile isolation. My List and daily Home regression tests also passed with mocked catalog data. This is history of opened items, not verified Continue Watching or precise resume progress, and does not demonstrate live provider behavior.
+
+## Contextual featured discovery (research branch)
+
+Film, series and anime featured headings now reflect the selected type and topic; selected topic buttons expose their pressed state. Opening a playable featured title supplies the other playable results from that same selection to Up next, rather than a one-item queue. Blank posters have a neutral background. Empty results and request failures have separate user-facing states. Local mobile-sized mocked Playwright tests passed topic request/selection, type-specific heading, selection queue, empty state, network failure and a Series switch. History and My List mocked regressions and TypeScript passed. This does not add new genre/year/country filters, test live providers or verify real playback.
