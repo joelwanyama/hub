@@ -8,27 +8,34 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{id:stri
     const number=Number(anime[1]);
     if(number<1||number>2147483647)return NextResponse.json({error:'Unsupported title'}, {status:400});
     try {
-      const response=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:'query($id:Int!){Media(id:$id,type:ANIME){description(asHtml:false) genres seasonYear averageScore}}',variables:{id:number}}),signal:AbortSignal.timeout(10000)});
+      const response=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query:'query($id:Int!){Media(id:$id,type:ANIME){id title{english romaji} coverImage{large extraLarge} bannerImage isAdult description(asHtml:false) genres seasonYear averageScore}}',variables:{id:number}}),signal:AbortSignal.timeout(10000)});
       if(!response.ok)return NextResponse.json({error:'Metadata unavailable'}, {status:502});
       const data=(await response.json())?.data?.Media;
       if(!data)return NextResponse.json({error:'Metadata unavailable'}, {status:502});
+      if(data.isAdult===true)return NextResponse.json({error:'Unsupported title'}, {status:404});
       const overview=typeof data.description==='string'?data.description.replace(/<br\s*\/?\s*>/gi,'\n').replace(/<[^>]*>/g,'').slice(0,2000):'';
       const genres=Array.isArray(data.genres)?data.genres.filter((g:unknown):g is string=>typeof g==='string').slice(0,5).map((g:string)=>g.slice(0,60)):[];
       const year=typeof data.seasonYear==='number'&&data.seasonYear>=1900&&data.seasonYear<=2200?data.seasonYear:null;
       const score=typeof data.averageScore==='number'&&data.averageScore>0&&data.averageScore<=100?`${Math.round(data.averageScore)}%`:null;
-      return NextResponse.json({overview,genres,year,score,runtime:null,cast:[]});
+      const title=typeof data.title?.english==='string'&&data.title.english.trim()?data.title.english:typeof data.title?.romaji==='string'&&data.title.romaji.trim()?data.title.romaji:'';
+      const img=(value:unknown)=>{try{if(typeof value!=='string')return '';const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&(u.hostname==='anilist.co'||u.hostname.endsWith('.anilist.co'))?u.origin+u.pathname:''}catch{return ''}};
+      const item=title&&data.isAdult===false&&data.id===number?{id,kind:'anime',title:title.trim().slice(0,160),subtitle:'Anime',posterUrl:img(data.coverImage?.extraLarge||data.coverImage?.large),backdropUrl:img(data.bannerImage),year,score}:null;
+      return NextResponse.json({overview,genres,year,score,runtime:null,cast:[],item});
     }catch{return NextResponse.json({error:'Metadata unavailable'}, {status:502})}
   }
   const match=/^tmdb-(movie|tv|anime)-(\d{1,10})$/.exec(id);
-  if(!match)return NextResponse.json({error:'Unsupported title'}, {status:400});
+  if(!match||Number(match[2])<1)return NextResponse.json({error:'Unsupported title'}, {status:400});
   const key=process.env.TMDB_API_KEY;
   if(!key)return NextResponse.json({error:'Metadata unavailable'}, {status:503});
   const type=match[1]==='movie'?'movie':'tv';
   try {
     const u=new URL(`https://api.themoviedb.org/3/${type}/${match[2]}`);u.searchParams.set('api_key',key);u.searchParams.set('append_to_response','credits,recommendations');
     const response=await fetch(u,{next:{revalidate:1800},signal:AbortSignal.timeout(10000)});
+    if(response.status===404)return NextResponse.json({error:'Unsupported title'}, {status:404});
     if(!response.ok)return NextResponse.json({error:'Metadata unavailable'}, {status:502});
     const data=await response.json();
+    if(data.adult===true)return NextResponse.json({error:'Unsupported title'}, {status:404});
+    if(match[1]==='anime'&&(!Array.isArray(data.genres)||!data.genres.some((g:{id?:unknown})=>g?.id===16)||!Array.isArray(data.origin_country)||!data.origin_country.includes('JP')))return NextResponse.json({error:'Unsupported title'}, {status:404});
     const genres=Array.isArray(data.genres)?data.genres.map((g:{name?:unknown})=>g?.name).filter((v:unknown):v is string=>typeof v==='string').slice(0,5).map((v:string)=>v.slice(0,60)):[];
     const runtime=typeof data.runtime==='number'&&data.runtime>0&&data.runtime<10000?data.runtime:null;
     const date=type==='movie'?data.release_date:data.first_air_date;
@@ -49,6 +56,9 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{id:stri
         const score=typeof x.vote_average==='number'&&x.vote_average>0&&x.vote_average<=10?`${Math.round(x.vote_average*10)}%`:null;
         return {id:`tmdb-${match[1]}-${x.id}`,kind:match[1]==='movie'?'film':match[1]==='anime'?'anime':'series',title:typeof title==='string'&&title.trim()?title.slice(0,160):'Untitled',subtitle:match[1]==='movie'?'Film':match[1]==='anime'?'Japanese animation · TV':'Series',posterUrl:image(x.poster_path),backdropUrl:image(x.backdrop_path),trailerEmbedUrl:type==='movie'?`https://vidsrc.to/embed/movie/${x.id}`:`https://vidsrc.to/embed/tv/${x.id}/1/1`,year,score};
       });
-    return NextResponse.json({overview:typeof data.overview==='string'?data.overview.slice(0,2000):'',genres,runtime,year,score,cast,recommendations});
+    const image=(path:unknown)=>typeof path==='string'&&/^\/[a-zA-Z0-9_.-]+$/.test(path)?`https://image.tmdb.org/t/p/w500${path}`:'';
+    const title=type==='movie'?data.title:data.name;
+    const item=data.adult===false&&data.id===Number(match[2])&&typeof title==='string'&&title.trim()?{id,kind:match[1]==='movie'?'film':match[1]==='anime'?'anime':'series',title:title.trim().slice(0,160),subtitle:match[1]==='movie'?'Film':match[1]==='anime'?'Japanese animation · TV':'Series',posterUrl:image(data.poster_path),backdropUrl:image(data.backdrop_path),year,score}:null;
+    return NextResponse.json({overview:typeof data.overview==='string'?data.overview.slice(0,2000):'',genres,runtime,year,score,cast,recommendations,item});
   } catch {return NextResponse.json({error:'Metadata unavailable'}, {status:502})}
 }
