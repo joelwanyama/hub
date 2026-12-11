@@ -1,5 +1,6 @@
 "use client";
 
+import {removeProfileLocalData} from '@/lib/profileLocalData';
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -239,7 +240,7 @@ export default function ProfilesPage() {
                 className="w-4 h-4 accent-[#c81824]"
               />
               <span className="text-sm text-[#f4f4f7]">
-                Kids Profile (Only show G / PG / TV-PG titles)
+                Kids profile (Hub Kids collection; not a parental lock)
               </span>
             </label>
 
@@ -324,6 +325,7 @@ export default function ProfilesPage() {
             </div>
 
             <div className="space-y-3 pt-1">
+              <p className="text-xs text-zinc-400">Hub Kids uses a hand-picked collection, not a guaranteed age-rating filter. YouTube can show ads and links; profiles have no PIN.</p>
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -332,10 +334,11 @@ export default function ProfilesPage() {
                   onChange={(e) => setDraftKids(e.target.checked)}
                   className="w-4 h-4 accent-[#c81824]"
                 />
-                <span className="text-sm text-[#f4f4f7]">Kids Profile Maturity Filter</span>
+                <span className="text-sm text-[#f4f4f7]">Use the Hub Kids collection (not a parental lock)</span>
               </label>
 
-              <label className="flex items-center gap-3 cursor-pointer">
+              {!draftKids && <p className="text-xs text-zinc-400">Autoplay preferences apply to supported Hub catalogue players, not YouTube or external embeds.</p>}
+              {!draftKids && <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={draftAutoplayNext}
@@ -345,9 +348,9 @@ export default function ProfilesPage() {
                 <span className="text-sm text-[#f4f4f7]">
                   Autoplay next episode in a series
                 </span>
-              </label>
+              </label>}
 
-              <label className="flex items-center gap-3 cursor-pointer">
+              {!draftKids && <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={draftAutoplayPreviews}
@@ -357,7 +360,7 @@ export default function ProfilesPage() {
                 <span className="text-sm text-[#f4f4f7]">
                   Autoplay previews while browsing
                 </span>
-              </label>
+              </label>}
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-[#2a2b36]">
@@ -365,9 +368,9 @@ export default function ProfilesPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Delete ${editing.name}? Their local profile history and preferences will be removed.`)) {
+                    if (window.confirm(`Delete ${editing.name}? This removes their Hub data on this device. External accounts and cloud alert registrations are not removed.`)) {
                       const id=editing.id;
-                      try { for (const key of Object.keys(localStorage)) if ([`hub_history_v1_${id}`,`hub_discover_mylist_v1_${id}`,`hub_taste_v1_${id}`,`hub_music_asked_v1_${id}`].includes(key) || key.startsWith(`hub_sources_${id}_`)) localStorage.removeItem(key); } catch {}
+                      removeProfileLocalData(id);
                       deleteProfile(id); setEditing(null);
                     }
                   }}

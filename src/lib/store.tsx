@@ -129,8 +129,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       avatarColor: input.avatarBg === "#f59e0b" ? "#0b0b0f" : "#ffffff",
       avatarSymbol: cleanName.charAt(0).toUpperCase(),
       isKids: input.isKids,
-      autoplayNext: true,
-      autoplayPreviews: true,
+      autoplayNext: !input.isKids,
+      autoplayPreviews: !input.isKids,
     };
     setState((prev) => ({
       ...prev,
@@ -161,7 +161,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProfile = useCallback((profileId: string) => {
     setState((prev) => {
-      if (prev.profiles.length <= 1 || profileId==='prof-kids'  || prev.profiles.filter(p=>!p.isKids).length<=1) return prev;
+      const target=prev.profiles.find(p=>p.id===profileId);
+      if (!target || profileId==='prof-kids' || (!target.isKids && prev.profiles.filter(p=>!p.isKids).length<=1)) return prev;
       const nextProfiles = prev.profiles.filter((p) => p.id !== profileId);
       const nextActive =
         prev.activeProfileId === profileId ? nextProfiles[0].id : prev.activeProfileId;
