@@ -1,0 +1,11 @@
+{
+  // Prototype config for wrangler dev --local only. Do not deploy this Worker.
+  "name": "hub-sync-vault-lab-local-only",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"ALLOWED_ORIGIN":"http://localhost:3114"},
+  "durable_objects": {"bindings":[{"name":"SYNC_VAULT","class_name":"SyncVault"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["SyncVault"]}]
+}
