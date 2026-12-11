@@ -1,6 +1,6 @@
 # Internal security assessment: account sync experiment
 
-**Status: NOT approved for production.** This is an internal code-and-test review, not an independent audit or penetration test. It covers the isolated code as of this document; it does not establish that Google login, browser isolation, platform configuration, the existing Hub application or Cloudflare operations are secure in production. No real account sign-in, live account gateway deployment or real user-data test was performed.
+**Status: NOT approved for production.** This is an internal code-and-test review, not an independent audit or penetration test. It covers the isolated code as of this document; it does not establish that Google login, browser isolation, platform configuration, the existing Hub application or Cloudflare operations are secure in production. The user subsequently reported a real Google sign-in and a two-device synthetic-data test in isolated staging; no real user-data test or production account deployment was performed.
 
 ## Trust and security goals
 
@@ -17,7 +17,7 @@
 
 ## Release-blocking findings
 
-1. **Critical — incomplete deployment and real authentication.** No dedicated Google project/client, real account sign-in, public UI or operational deployment has been verified. OAuth state and session protections require real-browser tests, including Google cross-site redirects and SameSite cookie behavior. OAuth codes and state in callback URLs can appear in platform access logs; configure and verify redaction/retention before use. Do not log cookies, bearer values, ID tokens, provider response bodies or recovery keys.
+1. **Critical — incomplete deployment and real authentication.** A dedicated Google OAuth client and isolated staging UI exist, and the user reported a successful real-account synthetic sync test; production integration and operational deployment have not been verified. OAuth state and session protections require real-browser tests, including Google cross-site redirects and SameSite cookie behavior. OAuth codes and state in callback URLs can appear in platform access logs; configure and verify redaction/retention before use. Do not log cookies, bearer values, ID tokens, provider response bodies or recovery keys.
 2. **Critical — no independent disaster recovery.** Version history shares the same Durable Object/failure domain as the primary vault and is not an independently restorable backup. There is no tested provider/region-loss restore, retention policy, or export/restore UX. Logical deletion of stored rows is not proof of immediate physical erasure from backups, logs or provider media.
 3. **High — browser-origin compromise.** Client encryption does not defend against injected scripts, malicious dependencies, compromised builds, hostile extensions or a compromised origin. A production CSP, dependency/supply-chain review, deployment protections and separate security assessment of existing Hub are required.
 4. **High — edge abuse and cost.** The shared fixed-window login budget can be exhausted to deny service to legitimate users and admits boundary bursts. It is not per-client or a WAF and does not protect all edge requests. Establish tested edge/bot controls, fair limits, alerting, spend caps and response playbooks.
@@ -31,7 +31,7 @@ Keep `ACCOUNT_GATEWAY_MODE` limited to isolated test operation; do not bind this
 
 ## Hosted diagnostic follow-up
 
-A credential-only hosted diagnostic exposed a Cloudflare compatibility failure in redirect handling. Token and JWKS fetches now use manual redirects and reject 3xx responses, with unit coverage. Google returned `invalid_client` for a deliberately wrong secret and `invalid_grant` with the provisioned client, consistent with the client credentials being recognized. This does not test an actual user login, configured callback, consent screen or authorization scope. The staging service is disabled with no target, and the diagnostic probes and temporary credentials were removed.
+A credential-only hosted diagnostic exposed a Cloudflare compatibility failure in redirect handling. Token and JWKS fetches now use manual redirects and reject 3xx responses, with unit coverage. Google returned `invalid_client` for a deliberately wrong secret and `invalid_grant` with the provisioned client, consistent with the client credentials being recognized. This does not test an actual user login, configured callback, consent screen or authorization scope. The diagnostic probes and temporary credentials were removed; subsequent isolated staging uses a gated public test gateway and a nonpublic web service, not a production route.
 
 ## Identity-test IP budget follow-up
 
