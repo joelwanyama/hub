@@ -25,7 +25,7 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{id:stri
   if(!key)return NextResponse.json({error:'Metadata unavailable'}, {status:503});
   const type=match[1]==='movie'?'movie':'tv';
   try {
-    const u=new URL(`https://api.themoviedb.org/3/${type}/${match[2]}`);u.searchParams.set('api_key',key);u.searchParams.set('append_to_response','credits');
+    const u=new URL(`https://api.themoviedb.org/3/${type}/${match[2]}`);u.searchParams.set('api_key',key);u.searchParams.set('append_to_response','credits,recommendations');
     const response=await fetch(u,{next:{revalidate:1800},signal:AbortSignal.timeout(10000)});
     if(!response.ok)return NextResponse.json({error:'Metadata unavailable'}, {status:502});
     const data=await response.json();
@@ -35,6 +35,20 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{id:stri
     const year=typeof date==='string'&&/^\d{4}-/.test(date)?Number(date.slice(0,4)):null;
     const score=typeof data.vote_average==='number'&&data.vote_average>0&&data.vote_average<=10?`${Math.round(data.vote_average*10)}%`:null;
     const cast=Array.isArray(data.credits?.cast)?data.credits.cast.filter((x:{name?:unknown})=>typeof x?.name==='string').slice(0,8).map((x:{name:string})=>x.name.slice(0,100)):[];
-    return NextResponse.json({overview:typeof data.overview==='string'?data.overview.slice(0,2000):'',genres,runtime,year,score,cast});
+    const seen=new Set<number>();
+    const recommendations=(Array.isArray(data.recommendations?.results)?data.recommendations.results:[])
+      .filter((x:{id?:unknown;adult?:boolean;media_type?:string;genre_ids?:unknown;origin_country?:unknown})=>{
+        if(!Number.isSafeInteger(x.id)||Number(x.id)<1||Number(x.id)>9999999999||Number(x.id)===Number(match[2])||seen.has(Number(x.id))||x.adult===true||(x.media_type&&x.media_type!==type))return false;
+        if(match[1]==='anime'&&(!Array.isArray(x.genre_ids)||!x.genre_ids.includes(16)||!Array.isArray(x.origin_country)||!x.origin_country.includes('JP')))return false;
+        seen.add(Number(x.id));return true;
+      }).slice(0,8).map((x:{id:number;title?:unknown;name?:unknown;poster_path?:unknown;backdrop_path?:unknown;release_date?:unknown;first_air_date?:unknown;vote_average?:unknown})=>{
+        const title=type==='movie'?x.title:x.name;
+        const image=(path:unknown)=>typeof path==='string'&&/^\/[a-zA-Z0-9_.-]+$/.test(path)?`https://image.tmdb.org/t/p/w500${path}`:'';
+        const date=type==='movie'?x.release_date:x.first_air_date;
+        const year=typeof date==='string'&&/^\d{4}-/.test(date)?Number(date.slice(0,4)):null;
+        const score=typeof x.vote_average==='number'&&x.vote_average>0&&x.vote_average<=10?`${Math.round(x.vote_average*10)}%`:null;
+        return {id:`tmdb-${match[1]}-${x.id}`,kind:match[1]==='movie'?'film':match[1]==='anime'?'anime':'series',title:typeof title==='string'&&title.trim()?title.slice(0,160):'Untitled',subtitle:match[1]==='movie'?'Film':match[1]==='anime'?'Japanese animation · TV':'Series',posterUrl:image(x.poster_path),backdropUrl:image(x.backdrop_path),trailerEmbedUrl:type==='movie'?`https://vidsrc.to/embed/movie/${x.id}`:`https://vidsrc.to/embed/tv/${x.id}/1/1`,year,score};
+      });
+    return NextResponse.json({overview:typeof data.overview==='string'?data.overview.slice(0,2000):'',genres,runtime,year,score,cast,recommendations});
   } catch {return NextResponse.json({error:'Metadata unavailable'}, {status:502})}
 }
