@@ -1,4 +1,5 @@
 "use client";
+import {clearListContext} from '@/lib/listReturn';
 import {clearLiveSnapshots} from '@/lib/liveReturn';
 import {clearBrowseSnapshots} from '@/lib/browseReturn';
 import {clearAllNativeProgress} from '@/lib/nativeProgress';
@@ -7,6 +8,7 @@ import {clearAllNativeProgress} from '@/lib/nativeProgress';
 export function removeProfileLocalData(profile:string){
  clearBrowseSnapshots(profile);
  clearLiveSnapshots(profile);
+ clearListContext(profile);
  clearAllNativeProgress(profile); // Prevent a still-mounted native player from recreating its position.
  const exact=new Set([
   `hub_history_v1_${profile}`,`hub_history_paused_v1_${profile}`,`hub_discover_mylist_v1_${profile}`,`hub_taste_v1_${profile}`,
