@@ -550,3 +550,7 @@ Added internal-only Durable Objects for a five-minute browser-bound, atomically 
 #### Isolated account gateway integration (mock provider only)
 
 An explicitly isolated, default-closed account gateway now composes the OAuth transaction, revocable session and account-scoped vault primitives. Miniflare integration with a mocked Google provider passed browser binding, OAuth callback replay rejection, session-cookie attributes, two Google-subject vault isolation, cross-origin logout rejection and server-side logout revocation. The real Google token and JWKS helpers are default dependencies, but no real-account flow was performed. This is **not production-deployable**: rate limits/WAF, real OAuth client and consent setup, session/device management, backup/recovery, live user-facing UI, independent review and physical-device validation remain. It was not deployed.
+
+#### Production Google setup preparation
+
+The integrated local gateway test now signs an ID token with a generated RSA test key and passes it through the real ID-token verifier; an incorrect nonce fails and the consumed callback cannot be replayed. This is still a simulated provider, not a real Google sign-in. `sync-production/GOOGLE-SETUP.md` gives dedicated-client setup instructions with the proposed live-origin callback; that callback is not routed or active. The user must configure the correct Google Cloud project, audience and client and arrange private secret injection before an actual Google account test can occur. Existing YouTube OAuth and production Hub remain unchanged.
