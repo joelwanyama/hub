@@ -10,7 +10,7 @@ export function toggleSavedList(item:DiscoverItem,profile:string){const list=get
 
 export type RemovedSavedItem={item:DiscoverItem;index:number};
 /** Strict reads prevent a failed or malformed storage read from being replaced by an empty list. */
-function readSavedListForEdit(profile:string):DiscoverItem[]{
+export function readSavedListForEdit(profile:string):DiscoverItem[]{
   let raw=localStorage.getItem(key(profile));
   if(raw===null&&localStorage.getItem(LEGACY)&&!localStorage.getItem(marker)){
     getSavedList(profile);raw=localStorage.getItem(key(profile));
