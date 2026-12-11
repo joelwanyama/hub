@@ -5,15 +5,14 @@ export default {async fetch(req,env) {
   const url=new URL(req.url);
   if (!['GET','HEAD'].includes(req.method) || /^\/api\/(youtube|updates)(\/|$)/.test(url.pathname))
     return new Response('Not available on this research preview.',{status:403,headers:{'cache-control':'no-store'}});
-  // Production's older metadata API does not support the new year parameter.
-  // Fail closed instead of presenting unfiltered results as if the filter worked.
-  if (url.pathname==='/api/entertainment' && url.searchParams.has('year'))
-    return Response.json({error:'This filter is not available in the research preview.'},{status:503,headers:{'cache-control':'no-store'}});
-  const api=url.pathname.startsWith('/api/');
-  const origin=api?DATA:WEB;
+  // Year-filtered metadata uses the isolated research backend; the production
+  // data service does not yet implement this filter.
+  const researchYear=url.pathname==='/api/entertainment' && url.searchParams.has('year');
+  const productionApi=url.pathname.startsWith('/api/') && !researchYear;
+  const origin=productionApi?DATA:WEB;
   const headers=new Headers(req.headers);
   for(const name of ['cookie','authorization','proxy-authorization','x-hub-profile','host','referer','origin']) headers.delete(name);
-  const response=await (api?env.PRODUCTION_DATA:env.RESEARCH_WEB).fetch(new Request(new URL(url.pathname+url.search,origin),{method:req.method,headers,redirect:'manual'}));
+  const response=await (productionApi?env.PRODUCTION_DATA:env.RESEARCH_WEB).fetch(new Request(new URL(url.pathname+url.search,origin),{method:req.method,headers,redirect:'manual'}));
   const out=new Headers(response.headers);
   out.delete('set-cookie');out.set('cache-control','no-store');out.set('x-hub-research','read-only');
   const location=out.get('location');if(location?.startsWith(origin))out.set('location',url.origin+location.slice(origin.length));
