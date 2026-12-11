@@ -3,3 +3,5 @@ dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_P
 rootProject.name = 'HubAndroidExploration'
 include ':app'
 include ':app-staging'
+
+include ':app-research-preview'

@@ -17,7 +17,7 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 /** Staging-only: attempt a verified Brave TWA directly; no production state or accounts. */
 public final class MainActivity extends Activity {
   private static final String BRAVE = "com.brave.browser";
-  private static final Uri STAGING = Uri.parse("https://hub-android-staging.hub-2d4.workers.dev/");
+  private Uri stagingUrl;
   private boolean bound, finished, inBackground, introElapsed, disconnected;
   private CustomTabsSession readySession;
   private long introStarted;
@@ -42,17 +42,18 @@ public final class MainActivity extends Activity {
       readySession = null;
       if (!finished) {
         disconnected = true;
-        if (!inBackground) showError("Brave disconnected. Please reopen Hub Staging.");
+        if (!inBackground) showError("Brave disconnected. Please reopen Hub.");
       }
     }
   };
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
+    stagingUrl = Uri.parse(getString(R.string.launch_url));
     showIntro();
     introStarted = android.os.SystemClock.elapsedRealtime();
     try { bound = CustomTabsClient.bindCustomTabsService(this, BRAVE, connection); }
     catch (SecurityException e) { bound = false; }
-    if (!bound) showError("Install Brave and enable Custom Tabs to try Hub Staging.");
+    if (!bound) showError("Install Brave and enable Custom Tabs to try Hub.");
     else handler.postDelayed(timeout, 10000);
   }
   @Override protected void onPause(){ super.onPause(); inBackground=true; }
@@ -60,13 +61,13 @@ public final class MainActivity extends Activity {
     super.onResume();
     if (inBackground && finished) { finish(); return; }
     inBackground = false;
-    if (disconnected && !finished) { showError("Brave disconnected. Please reopen Hub Staging."); return; }
+    if (disconnected && !finished) { showError("Brave disconnected. Please reopen Hub."); return; }
     launchWhenReady();
   }
   private void launchWhenReady() {
     if (inBackground || !introElapsed || readySession == null || isFinishing() || isDestroyed() || finished) return;
     try {
-      new TrustedWebActivityIntentBuilder(STAGING).build(readySession).launchTrustedWebActivity(this);
+      new TrustedWebActivityIntentBuilder(stagingUrl).build(readySession).launchTrustedWebActivity(this);
       finished = true;
       readySession = null;
     } catch (ActivityNotFoundException | SecurityException | IllegalStateException e) {
@@ -81,6 +82,6 @@ public final class MainActivity extends Activity {
   private void showError(String message) {
     if (finished || isFinishing()) return;
     finished = true; handler.removeCallbacks(timeout);
-    new AlertDialog.Builder(this).setTitle("Hub Staging").setMessage(message).setPositiveButton("Close", (d,w)->finish()).setOnCancelListener(d->finish()).show();
+    new AlertDialog.Builder(this).setTitle(getApplicationInfo().loadLabel(getPackageManager())).setMessage(message).setPositiveButton("Close", (d,w)->finish()).setOnCancelListener(d->finish()).show();
   }
 }

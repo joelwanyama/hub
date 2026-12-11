@@ -5,6 +5,11 @@ export default {async fetch(req,env) {
   const url=new URL(req.url);
   if (!['GET','HEAD'].includes(req.method) || /^\/api\/(youtube|updates)(\/|$)/.test(url.pathname))
     return new Response('Not available on this research preview.',{status:403,headers:{'cache-control':'no-store'}});
+  // This identity belongs only to the new research-preview APK and origin.
+  if (url.pathname === '/.well-known/assetlinks.json') {
+    const statements = [{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.hub.researchpreview',sha256_cert_fingerprints:['94:A5:28:93:D3:30:15:2B:46:D1:70:99:79:4B:43:7A:FE:4B:2A:F9:BF:C7:9A:CB:7F:DE:ED:1F:9F:77:06:19']}}];
+    return Response.json(statements,{headers:{'cache-control':'no-store','x-content-type-options':'nosniff','x-hub-research':'read-only'}});
+  }
   // Year-filtered metadata uses the isolated research backend; the production
   // data service does not yet implement this filter.
   const researchYear=url.pathname==='/api/entertainment' && url.searchParams.has('year');
