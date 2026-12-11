@@ -15,8 +15,8 @@ export async function beginGoogleOAuth({clientId,redirectUri}){
  * A successful return does NOT consume the transaction: the server must atomically consume it. */
 export function validateGoogleCallback(url,transaction){
  if(!transaction||typeof transaction.state!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(transaction.state))throw invalid();let u;try{u=new URL(url);if(u.origin+u.pathname!==callbackUri(transaction.redirectUri)||u.hash)throw invalid()}catch{throw invalid()}
- const allowed=new Set(['state','code','scope','authuser','prompt']);for(const [k] of u.searchParams)if(!allowed.has(k)||u.searchParams.getAll(k).length!==1)throw invalid();
- const state=u.searchParams.get('state'),code=u.searchParams.get('code');if(!same(state,transaction.state)||typeof code!=='string'||!/^[A-Za-z0-9_./-]{1,2048}$/.test(code))throw invalid();return code;
+ const allowed=new Set(['state','code','scope','authuser','prompt','hd','iss']);for(const [k] of u.searchParams)if(!allowed.has(k)||u.searchParams.getAll(k).length!==1)throw invalid();
+ const iss=u.searchParams.get('iss'),hd=u.searchParams.get('hd');if((iss!==null&&iss!=='https://accounts.google.com')||(hd!==null&&(!/^[A-Za-z0-9.-]{1,253}$/.test(hd)||hd.startsWith('.')||hd.endsWith('.'))))throw invalid();const state=u.searchParams.get('state'),code=u.searchParams.get('code');if(!same(state,transaction.state)||typeof code!=='string'||!/^[A-Za-z0-9_./-]{1,2048}$/.test(code))throw invalid();return code;
 }
 /** The one-time state must already have been consumed before calling this function. */
 export async function exchangeGoogleCode({clientId,clientSecret,code,transaction,signal}){

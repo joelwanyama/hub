@@ -1,0 +1,30 @@
+// Isolated human-in-the-loop Google sign-in test only. No account vault routes.
+// Shared gate + app-layer rate limit are NOT production authentication or edge WAF.
+import accountGateway from './account-gateway.mjs';
+export {OAuthTransaction,IdentitySession,RecoverableVault,AccountRateBudget} from './account-gateway.mjs';
+const valid=s=>/^[a-f0-9]{64}$/.test(s||''),cookieName='__Host-hub_google_test',headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin','x-frame-options':'DENY','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
+const notFound=()=>new Response('Not found',{status:404,headers});
+function same(a,b){if(!valid(a)||!valid(b))return false;let v=0;for(let i=0;i<64;i++)v|=a.charCodeAt(i)^b.charCodeAt(i);return v===0}
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+async function sign(key,payload){const b=Uint8Array.from(key.match(/../g),x=>parseInt(x,16)),k=await crypto.subtle.importKey('raw',b,{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('hub-google-test-gate-v1:'+payload)))}
+async function makeCookie(key){const p=`v1.${Math.floor(Date.now()/1000)+1800}.${hex(crypto.getRandomValues(new Uint8Array(16)))}`;return `${p}.${await sign(key,p)}`}
+async function authorized(req,key){const a=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cookieName+'='));if(a.length!==1)return false;const m=/^(v1\.([0-9]{10})\.([a-f0-9]{32}))\.([a-f0-9]{64})$/.exec(a[0].slice(cookieName.length+1));if(!m)return false;const now=Math.floor(Date.now()/1000),t=Number(m[2]);return t>now&&t<=now+1800&&same(m[4],await sign(key,m[1]))}
+const page=(body,status=200,extra={})=>new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hub Google sign-in test</title><body style="font:16px system-ui;background:#111;color:#eee;max-width:38rem;margin:10vh auto;padding:1rem;line-height:1.5">${body}</body></html>`,{status,headers:{...headers,'content-type':'text/html;charset=utf-8',...extra}});
+async function read(req){if(req.headers.get('content-type')!=='application/x-www-form-urlencoded'||Number(req.headers.get('content-length')||0)>256)return '';const reader=req.body?.getReader();if(!reader)return '';let total=0,chunks=[];while(true){const r=await reader.read();if(r.done)break;total+=r.value.length;if(total>256){await reader.cancel();return ''}chunks.push(r.value)}const b=new Uint8Array(total);let n=0;for(const c of chunks){b.set(c,n);n+=c.length}try{const q=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(b));return [...q.keys()].length===1?q.get('code')||'':''}catch{return ''}}
+async function budget(e){try{const s=e.ACCOUNT_BUDGET.get(e.ACCOUNT_BUDGET.idFromName('global-v1')),r=await s.fetch(new Request('https://budget.internal/',{method:'POST',headers:{'x-budget-scope':'global','x-budget-kind':'auth'}}));return r.status===204?204:r.status===429?429:503}catch{return 503}}
+export function createPrivateGoogleTest(gateway=accountGateway){return {async fetch(req,env){
+ if(env.ACCOUNT_GATEWAY_MODE!=='isolated-test-v1'||!valid(env.ACCOUNT_GATE_CODE)||!valid(env.ACCOUNT_GATE_SIGNING)||same(env.ACCOUNT_GATE_CODE,env.ACCOUNT_GATE_SIGNING)||!env.ACCOUNT_BUDGET?.get)return notFound();const u=new URL(req.url);if(u.origin!==env.ACCOUNT_ORIGIN)return notFound();
+ if(u.pathname==='/__test/login'){
+  if(u.search)return notFound();if(req.method==='GET')return page('<h1>Private Google sign-in test</h1><p>This test checks identity only. Do not use real Hub library data here.</p><form method="post" action="/__test/login"><label>Test access code <input name="code" type="password" maxlength="64" autocomplete="off" required></label><button>Enter test</button></form>');
+  if(req.method!=='POST'||req.headers.get('origin')!==env.ACCOUNT_ORIGIN)return notFound();const limit=await budget(env);if(limit!==204)return page('<p>Test sign-in temporarily unavailable.</p>',limit);if(!same(await read(req),env.ACCOUNT_GATE_CODE))return page('<p>Invalid test access code.</p>',403);const value=await makeCookie(env.ACCOUNT_GATE_SIGNING);return new Response(null,{status:303,headers:{...headers,location:'/', 'set-cookie':`${cookieName}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=1800`}});
+ }
+ if(!await authorized(req,env.ACCOUNT_GATE_SIGNING))return notFound();
+ if(u.pathname==='/'&&req.method==='GET'&&!u.search)return page('<h1>Private Google sign-in test</h1><p>Identity-only test. No Hub library data is used. Your Google subject and a short-lived session are stored for the test.</p><a href="/auth/google/start" style="color:#9ef">Continue with Google</a>');
+ if(!['/auth/google/start','/auth/google/callback','/auth/session','/auth/logout'].includes(u.pathname))return notFound();
+ const response=await gateway.fetch(req,env);
+ if(u.pathname==='/auth/google/callback'&&response.status===303){const h=new Headers(response.headers);h.delete('location');h.set('content-type','text/html;charset=utf-8');h.set('content-security-policy',headers['content-security-policy']);return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Google sign-in test</title><p>Google sign-in returned. <a href="/auth/session">Continue to the test result</a>.</p></html>',{status:200,headers:h})}
+ if(u.pathname==='/auth/session'&&response.status===200)return page('<h1>Google sign-in succeeded</h1><p>A short-lived test session was created. This does not enable production sync.</p><form method="post" action="/auth/logout"><button>Sign out of Google test</button></form>');
+ if(u.pathname==='/auth/logout'&&response.status===303){const h=new Headers(response.headers);h.set('location','/');return new Response(null,{status:303,headers:h})}
+ return response;
+}}}
+export default createPrivateGoogleTest();
