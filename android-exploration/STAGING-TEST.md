@@ -574,3 +574,7 @@ A distinct account-gateway Worker `hub-sync-account-stage-8c3ae399` was deployed
 The user may add `GOOGLE_CLIENT_SECRET` directly as a **secret** in this specific Worker's Cloudflare dashboard; it must not be pasted into chat or committed. Do not add the account-scoping secret until its secure custody/backup and migration procedure are established. Do not change the gateway mode or connect a route as part of secret provisioning. A later real login still requires routing, rate/WAF controls, full recovery design, reviews and a controlled test plan.
 
 The user reported adding the Google client secret in the Cloudflare dashboard. A secret-list check confirmed the `GOOGLE_CLIENT_SECRET` binding exists without reading its value; the Worker settings still show `ACCOUNT_GATEWAY_MODE=disabled`, and its workers.dev URL returned 404. The secret's validity has not been tested against Google, and no real account login has occurred.
+
+#### Portable encrypted archive prototype
+
+Added a local-only, domain-separated HMAC-authenticated portable archive primitive. Synthetic tests passed wrong-key, metadata/ciphertext tampering, decrypt/schema rejection and a round-trip using the actual Hub PBKDF2/AES-GCM functions. The archive does not include the key, verifier, routing ID or plaintext; no network or automatic restore occurs. It is not yet connected to a user interface, and archive age, backup custody and user-reviewed conflict-safe restore remain open. No Worker was redeployed.
