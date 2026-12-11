@@ -1,7 +1,7 @@
 "use client";
 import {makeBundleWithEpisodes,parseBundle,encryptBundle,importBundle,type Bundle} from '@/lib/encryptedTransfer';
-import {uploadEncryptedWithReceipt,type SyncCredentials} from '@/lib/syncLab';
-import type {PlanStatus} from '@/lib/watchPlan';
+import {checkRemote,uploadEncryptedWithReceipt,type SyncCredentials} from '@/lib/syncLab';
+import {readWatchPlan,type PlanStatus} from '@/lib/watchPlan';
 import {readEpisodeSelectionForEdit,type EpisodeSelection} from '@/lib/episodeSelection';
 
 /** Non-destructive union: no deletion or rename propagation; same-name collections merge.
@@ -23,19 +23,25 @@ export function reconcileBundles(localInput:Bundle,remoteInput:Bundle){
 // importing the title must not replace that choice or produce a misleading preview.
 export function orphanSelections(profile:string,local:Bundle,remote:Bundle){const saved=new Set(local.titles.titles.map(t=>t.id)),result:Record<string,EpisodeSelection|null>={};for(const title of remote.titles.titles)if(!saved.has(title.id)&&/^tmdb-(?:tv|anime)-[1-9]\d{0,9}$/.test(title.id))result[title.id]=readEpisodeSelectionForEdit(profile,title.id);return result}
 export function previewReconcile(profile:string,remoteInput:Bundle){
- const remote=parseBundle(remoteInput),snapshot=makeBundleWithEpisodes(profile),orphans=orphanSelections(profile,snapshot.bundle,remote),merged=reconcileBundles(snapshot.bundle,remote);
+ const remote=parseBundle(remoteInput),snapshot=makeBundleWithEpisodes(profile),orphans=orphanSelections(profile,snapshot.bundle,remote),watchPlan=readWatchPlan(profile),watchPlanBefore=JSON.stringify(watchPlan),merged=reconcileBundles(snapshot.bundle,remote);
  if(merged.bundle.version!==2)throw Error('Unsupported merge.');
  const remoteEpisodes=remote.version===2?remote.episodes:{},episodes={...merged.bundle.episodes};
  for(const [id,local] of Object.entries(orphans))if(local){const incoming=remoteEpisodes[id];if(incoming){merged.addedEpisodes--;if(local.season!==incoming.season||local.episode!==incoming.episode)merged.episodeConflicts.push({id,title:merged.bundle.titles.titles.find(t=>t.id===id)?.title||id,local,remote:incoming})}episodes[id]=local}
+ // A local label can remain hidden after its title was removed. Preserve and report it
+ // before importing that title; the regular export intentionally omits hidden labels.
+ const localIds=new Set(snapshot.bundle.titles.titles.map(t=>t.id)),labels={...merged.bundle.labels};for(const title of remote.titles.titles){const id=title.id,hidden=watchPlan[id],incoming=remote.labels[id];if(localIds.has(id)||!hidden)continue;if(incoming){merged.addedLabels--;if(hidden!==incoming)merged.conflicts.push({id,title:title.title,local:hidden,remote:incoming})}labels[id]=hidden}
+ const orderedLabels:Record<string,PlanStatus>={};for(const id of [...Object.keys(watchPlan),...Object.keys(labels)])if(labels[id]&&!orderedLabels[id])orderedLabels[id]=labels[id];
  const canonical:Record<string,EpisodeSelection>={};for(const t of merged.bundle.titles.titles)if(episodes[t.id])canonical[t.id]=episodes[t.id];
- const bundle=parseBundle({...merged.bundle,episodes:canonical});
- return {...merged,bundle,localBefore:JSON.stringify(snapshot.bundle),orphanBefore:JSON.stringify(orphans),remoteForGuard:remote,skippedTitles:snapshot.skippedTitles,skippedReferences:snapshot.skippedReferences,skippedLabels:snapshot.skippedLabels};
+ const bundle=parseBundle({...merged.bundle,labels:orderedLabels,episodes:canonical});
+ return {...merged,bundle,watchPlanBefore,localBefore:JSON.stringify(snapshot.bundle),orphanBefore:JSON.stringify(orphans),remoteForGuard:remote,skippedTitles:snapshot.skippedTitles,skippedReferences:snapshot.skippedReferences,skippedLabels:snapshot.skippedLabels};
 }
 export type ReconcilePreview=ReturnType<typeof previewReconcile>;
 /** Apply the preview locally in existing non-atomic merge stages, then encrypt and CAS upload.
  * A failure can leave local changes applied, and a network failure can leave remote outcome unknown. */
 export async function applyReconcile(c:SyncCredentials,profile:string,revision:string,preview:ReconcilePreview,signal?:AbortSignal){
- if(JSON.stringify(makeBundleWithEpisodes(profile).bundle)!==preview.localBefore||JSON.stringify(orphanSelections(profile,makeBundleWithEpisodes(profile).bundle,preview.remoteForGuard))!==preview.orphanBefore)throw Error('This device’s supported library changed. Compare again; nothing was changed by this action.');
+ const unchanged=()=>JSON.stringify(readWatchPlan(profile))===preview.watchPlanBefore&&JSON.stringify(makeBundleWithEpisodes(profile).bundle)===preview.localBefore&&JSON.stringify(orphanSelections(profile,makeBundleWithEpisodes(profile).bundle,preview.remoteForGuard))===preview.orphanBefore;
+ if(!unchanged())throw Error('This device’s supported library changed. Compare again; nothing was changed by this action.');
+ const latest=await checkRemote(c,signal);if(!latest||latest.revision!==revision)throw Error('The remote copy changed after comparison. Nothing was changed; compare again.');if(signal?.aborted)throw Error('Comparison cancelled. Nothing was changed.');if(!unchanged())throw Error('This device’s supported library changed. Compare again; nothing was changed by this action.');
  try{importBundle(profile,preview.bundle)}catch(e){throw Error(`Local merge stopped; some local stages may already be applied. No upload was attempted. ${e instanceof Error?e.message:''}`)}
  const target=JSON.stringify(preview.bundle);if(JSON.stringify(makeBundleWithEpisodes(profile).bundle)!==target)throw Error('The local library changed during merge. Some local changes may have applied; no upload was attempted. Compare again.');
  let encrypted:string;try{encrypted=await encryptBundle(preview.bundle,c.recoveryKey)}catch(e){throw Error(`Local merge applied, but encryption failed; no upload was attempted. ${e instanceof Error?e.message:''}`)}
