@@ -26,3 +26,7 @@ Featured Home items now offer a My List action alongside Play, using the existin
 ## My List categories (research branch)
 
 My List now displays direct category buttons for content actually saved, while retaining existing search and category filtering. The category resets to All if its final saved item is removed or the profile changes. Playback's Up next uses the visible filtered selection instead of all saved types. Missing thumbnails get a neutral placeholder. TypeScript and a mobile-sized local Playwright flow passed with mocked catalog APIs: film/series filtering, removal of the final item in a category, filtered queue, two-profile isolation and switching back. This does not validate live provider playback, downloads, TWA behavior or production deployment.
+
+## Recently opened (research branch)
+
+History now has direct category buttons for types present, retaining existing search/filter controls and the explicit warning that exact playback progress may not be recorded. Its filtered set is the Up next queue; switching profiles or removing the last item of a category resets invalid filters. Missing images use a neutral placeholder. TypeScript and mocked mobile Playwright passed category switching, filtered queue, removal, category reset and two-profile isolation. My List and daily Home regression tests also passed with mocked catalog data. This is history of opened items, not verified Continue Watching or precise resume progress, and does not demonstrate live provider behavior.
