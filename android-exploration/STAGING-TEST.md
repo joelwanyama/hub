@@ -42,3 +42,7 @@ The episode chooser now has distinct loading, empty and error states, plus retry
 ## Featured movie and series year filter (research branch)
 
 The featured Films section can now filter by release year; Series uses first-aired year. Year can be combined with a supported genre or a title search. The option is deliberately absent from anime and other areas; the UI states that YouTube results aren't filtered by year. Server-side validation rejects invalid year inputs, and a pure query test checks correct movie versus TV search/discover parameters and Home rotation. Local mobile-sized mocked browser tests passed genre+year, clear, category switch and anime exclusion. Invalid-year local API requests returned 400; TypeScript and discovery/player/Home regression tests passed. Actual TMDB availability and correctness against live content were not tested. No deployment.
+
+## Anime alternate-title safety (research branch)
+
+When an anime title changes, the alternate-title lookup now clears the previous selection, season, episode and player immediately, cancels the old request, and shows a user-facing loading/error state. Exact unique matches still begin automatically; ambiguous matches require the viewer to choose. Local mocked mobile tests passed automatic exact match, ambiguity, failed lookup and checking that a previous title's player is absent. Existing anime-auto, series and film/series-year browser tests plus TypeScript passed. Iframe requests were blocked in tests: this does not verify actual playback or ad-free behavior.
