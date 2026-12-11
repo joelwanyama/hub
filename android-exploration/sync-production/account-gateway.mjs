@@ -6,7 +6,7 @@ import {routeAccountVault,scopedVaultId} from './account-vault.mjs';
 export {AccountRateBudget} from './account-rate-budget.mjs';
 export {OAuthTransaction} from './oauth-transaction.mjs';
 export {IdentitySession} from './identity-session.mjs';
-export {SyncVault} from '../sync-vault-lab/worker.mjs';
+export {RecoverableVault} from './recoverable-vault.mjs';
 const COOKIE='__Host-hub_sync_session',BIND='__Host-hub_oauth_binding',token=/^[A-Za-z0-9_-]{43}$/,hex64=/^[a-f0-9]{64}$/;
 const rand=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,'0')).join('');

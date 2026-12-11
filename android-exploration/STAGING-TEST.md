@@ -558,3 +558,7 @@ The integrated local gateway test now signs an ID token with a generated RSA tes
 #### Isolated account gateway abuse limits
 
 Added required fail-closed global and per-verified-account SQLite rate budgets to the isolated account gateway. Local tests passed concurrent login/write caps, account isolation, limiter failure/unavailability and disabled production mode. These fixed-window limits are shared resources and can themselves be exhausted by attackers; no edge WAF, per-IP/bot defense, billing alerts or live load test has been implemented. The gateway is not deployed and remains synthetic/isolated only.
+
+#### Isolated encrypted version history
+
+A new non-deployed account vault retains three previous ciphertext versions, pruned transactionally, and exposes account-scoped authenticated backup reads. Tests passed version retention/pruning, wrong verifier, conditional restore as a fresh CAS write, concurrent CAS conflicts, full deletion and cross-account restrictions through the mock-provider gateway. Version history is stored alongside the live vault, not in an independent failure domain, and no end-user recovery UI or real-data disaster recovery test exists; it is not a production backup. The synthetic preview and live Hub were unchanged.
