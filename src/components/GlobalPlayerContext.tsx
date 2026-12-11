@@ -9,6 +9,7 @@ import type { DiscoverItem } from "@/app/api/discover/route";
 
 interface GlobalPlayerContextValue {
   currentItem: DiscoverItem | null;
+  playRequest: number;
   queue: DiscoverItem[];
   isExpanded: boolean;
   playItem: (item: DiscoverItem, queueList?: DiscoverItem[]) => void;
@@ -32,6 +33,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); previous?.focus(); };
   }, [matchDetails]);
+  const [playRequest,setPlayRequest]=useState(0);
   const [currentItem, setCurrentItem] = useState<DiscoverItem | null>(null);
   const [queue, setQueue] = useState<DiscoverItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -52,6 +54,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     recordHistory(activeProfile.id, item);
     if (item.id.startsWith("sports-")) { setMatchDetails(item); return; }
     setCurrentItem(item);
+    setPlayRequest(n=>n+1);
     const playableQueue = (queueList?.length ? queueList : [item]).filter(entry => !entry.id.startsWith("sports-"));
     setQueue(playableQueue.some(entry => entry.id === item.id) ? playableQueue : [item]);
     markOpen();
@@ -76,6 +79,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     <GlobalPlayerContext.Provider
       value={{
         currentItem,
+        playRequest,
         queue,
         isExpanded,
         playItem,

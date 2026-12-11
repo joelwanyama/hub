@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { MY_LIST_CHANGED_EVENT, getSavedList, toggleSavedList } from "@/lib/myList";
 import { useHub } from "@/lib/store";
 import { categoryOf } from "@/lib/history";
+import {EntertainmentDetails} from '@/components/EntertainmentDetails';
+import {savedEntertainmentDetails} from '@/lib/entertainmentDetails';
 import { useGlobalPlayer } from "@/components/GlobalPlayerContext";
 
 export default function MyListPage() {
   const { playItem } = useGlobalPlayer();
   const {activeProfile}=useHub();
+  const [details,setDetails]=useState<DiscoverItem|null>(null);
+  const closeDetails=useCallback(()=>setDetails(null),[]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [search,setSearch]=useState("");const [group,setGroup]=useState("All");
   const categories: string[] = Array.from(new Set(items.map(categoryOf))).sort();
@@ -27,7 +31,7 @@ export default function MyListPage() {
     };
   }, [activeProfile.id]);
 
-  useEffect(() => { setSearch(""); setGroup("All"); }, [activeProfile.id]);
+  useEffect(() => { setSearch(""); setGroup("All"); setDetails(null); }, [activeProfile.id]);
   useEffect(() => {
     if (group !== "All" && !categories.includes(group)) setGroup("All");
   }, [items, group]);
@@ -93,6 +97,7 @@ export default function MyListPage() {
                 </div>
               </button>
               <div className="px-2.5 pb-2.5">
+                {savedEntertainmentDetails(item)&&<button type="button" aria-label={`Details: ${item.title}`} onClick={()=>setDetails(item)} className="mb-2 w-full rounded bg-white/10 py-2 text-xs font-semibold text-white">Details</button>}
                 <button
                   type="button"
                   onClick={() => handleRemove(item)}
@@ -105,6 +110,7 @@ export default function MyListPage() {
           ))}
         </div></section>)}</div>
       )}
+      {details&&savedEntertainmentDetails(details)&&<EntertainmentDetails item={savedEntertainmentDetails(details)!} original={details} queue={visible} onClose={closeDetails}/>}
     </div>
   );
 }

@@ -13,7 +13,7 @@ export function MiniPlayerBar() {
   const pathname=usePathname();
   const {activeProfile}=useHub();
   const showQuickNav=!activeProfile.isKids&&!pathname.startsWith("/watch")&&!pathname.startsWith("/profiles");
-  const { currentItem, queue, isExpanded, setExpanded, playNext, playItem, closePlayer } =
+  const { currentItem, playRequest, queue, isExpanded, setExpanded, playNext, playItem, closePlayer } =
     useGlobalPlayer();
 
   useEffect(()=>setShowUpNext(false),[currentItem?.id]);
@@ -34,7 +34,7 @@ export function MiniPlayerBar() {
   return (
     <>
       <DiscoverPlayerModal
-        key={currentItem.id}
+        key={`${currentItem.id}-${playRequest}`}
         item={currentItem}
         expanded={isExpanded}
         onClose={closePlayer}

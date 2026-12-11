@@ -4,6 +4,9 @@ import type {EntertainmentItem} from '@/app/api/entertainment/route';
 import type {DiscoverItem} from '@/app/api/discover/route';
 import {useDialogBack} from '@/lib/useDialogBack';
 import {useGlobalPlayer} from '@/components/GlobalPlayerContext';
+import {useHub} from '@/lib/store';
+import {readEpisodeSelection,writeEpisodeSelection} from '@/lib/episodeSelection';
+import {SeriesEpisodes} from '@/components/SeriesEpisodes';
 import {SaveButton} from '@/components/SaveButton';
 
 export function entertainmentPlayable(item:EntertainmentItem):DiscoverItem|null {
@@ -12,13 +15,17 @@ export function entertainmentPlayable(item:EntertainmentItem):DiscoverItem|null 
 }
 
 /** Metadata and actions remain in context; the provider player is opened separately. */
-export function EntertainmentDetails({item,queue,onClose}:{item:EntertainmentItem;queue:DiscoverItem[];onClose:()=>void}) {
+export function EntertainmentDetails({item,queue,onClose,original}:{item:EntertainmentItem;queue:DiscoverItem[];onClose:()=>void;original?:DiscoverItem}) {
   const {playItem,isExpanded}=useGlobalPlayer();
-  const [extra,setExtra]=useState<{overview:string;genres:string[];runtime:number|null}|null>(null);
+  const {activeProfile}=useHub();
+  const isSeries=/^tmdb-(?:tv|anime)-\d{1,10}$/.test(item.id);
+  const [selection,setSelection]=useState({season:1,episode:1});
+  useEffect(()=>{setSelection(isSeries?readEpisodeSelection(activeProfile.id,item.id):{season:1,episode:1})},[item.id,activeProfile.id,isSeries]);
+  const [extra,setExtra]=useState<{overview:string;genres:string[];runtime:number|null;year?:number|null;score?:string|null;cast?:string[]}|null>(null);
   const [metadataState,setMetadataState]=useState<'idle'|'loading'|'error'>('idle');
   const [retry,setRetry]=useState(0);
   useEffect(()=>{
-    if(!/^tmdb-(?:movie|tv|anime)-\d{1,10}$/.test(item.id))return;
+    if(!/^(?:tmdb-(?:movie|tv|anime)|anilist)-\d{1,10}$/.test(item.id))return;
     const controller=new AbortController();setExtra(null);setMetadataState('loading');
     fetch(`/api/title/${encodeURIComponent(item.id)}`,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(!controller.signal.aborted){setExtra(data);setMetadataState('idle')}}).catch(()=>{if(!controller.signal.aborted)setMetadataState('error')});
     return()=>controller.abort();
@@ -40,15 +47,16 @@ export function EntertainmentDetails({item,queue,onClose}:{item:EntertainmentIte
     };
     window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);if(before?.isConnected)before.focus()};
   },[onClose]);
-  const playable=entertainmentPlayable(item);
+  const playable=original || entertainmentPlayable(item);
   const label=item.kind==='film'?'Movie':item.kind==='series'?'Series':'Anime';
   return <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/85 sm:items-center sm:p-6" onClick={()=>{if(!isExpanded)onClose()}}>
     <div ref={panelRef} role="dialog" aria-modal="true" aria-label={`Details: ${item.title}`} className="relative my-auto w-full max-w-2xl overflow-hidden rounded-t-2xl border border-white/10 bg-zinc-950 shadow-2xl sm:rounded-2xl" onClick={e=>e.stopPropagation()}>
       <div className="relative h-52 bg-zinc-900 sm:h-72">{(item.backdropUrl||item.posterUrl)&&<img src={item.backdropUrl||item.posterUrl} alt="" className="h-full w-full object-cover"/>}<div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/30 to-black/30"/><button ref={closeRef} type="button" onClick={onClose} aria-label="Close title details" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/80 text-lg text-white">✕</button><div className="absolute bottom-0 left-0 right-0 px-5 pb-3"><p className="text-xs font-bold uppercase tracking-widest text-red-400">{label}</p><h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">{item.title}</h2></div></div>
-      <div className="space-y-4 px-5 pb-6 pt-2 text-sm text-zinc-300"><p>{[item.subtitle,item.year?String(item.year):'',item.score?`Rating ${item.score}`:'',extra?.runtime?`${extra.runtime} min`:''].filter(Boolean).join(' · ')}</p>{extra?.genres?.length? <p className="text-xs text-zinc-400">{extra.genres.join(' · ')}</p>:null}{(extra?.overview||item.overview)&&<p className="leading-relaxed text-zinc-300">{extra?.overview||item.overview}</p>}{metadataState==='loading'&&!item.overview&&<p role="status" className="text-zinc-500">Loading title details…</p>}{metadataState==='error'&&<p role="status" className="text-zinc-400">More details are unavailable. <button type="button" onClick={()=>setRetry(n=>n+1)} className="underline">Try again</button></p>}{metadataState==='idle'&&!extra?.overview&&!item.overview&&<p className="text-zinc-500">More description is not available for this title.</p>}
-        <p className="text-xs text-zinc-400">{item.kind==='series'||item.id.startsWith('tmdb-anime-')?'Choose a season and episode in the player when available. ':''}Playback is provided by a third party and availability may vary.</p>
-        {playable?<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>playItem(playable,queue)} className="rounded bg-white px-5 py-2.5 font-bold text-black">▶ Play {label}</button><SaveButton item={playable} variant="pill" className="min-h-10 px-4"/></div>:<p role="status" className="text-amber-300">No playback source is currently listed for this title.</p>}
+      <div className="space-y-4 px-5 pb-6 pt-2 text-sm text-zinc-300"><p>{[item.subtitle,(item.year||extra?.year)?String(item.year||extra?.year):'',(item.score||extra?.score)?`Audience score ${item.score||extra?.score}`:'',extra?.runtime?`${extra.runtime} min`:''].filter(Boolean).join(' · ')}</p>{extra?.genres?.length? <p className="text-xs text-zinc-400">{extra.genres.join(' · ')}</p>:null}{(extra?.overview||item.overview)&&<p className="leading-relaxed text-zinc-300">{extra?.overview||item.overview}</p>}{metadataState==='loading'&&!item.overview&&<p role="status" className="text-zinc-500">Loading title details…</p>}{metadataState==='error'&&<p role="status" className="text-zinc-400">More details are unavailable. <button type="button" onClick={()=>setRetry(n=>n+1)} className="underline">Try again</button></p>}{metadataState==='idle'&&!extra?.overview&&!item.overview&&<p className="text-zinc-500">More description is not available for this title.</p>}{extra?.cast?.length?<p className="text-xs leading-relaxed text-zinc-400"><span className="font-semibold text-zinc-300">Cast: </span>{extra.cast.join(', ')}</p>:null}{item.id.startsWith('tmdb-')&&<p className="text-[11px] text-zinc-500">Metadata from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>}{item.id.startsWith('anilist-')&&<p className="text-[11px] text-zinc-500">Anime metadata from AniList.</p>}
+        <p className="text-xs text-zinc-400">{isSeries?'Choose an episode here or in the player when available. ':''}Playback is provided by a third party and availability may vary.</p>
+        {playable?<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{if(isSeries)writeEpisodeSelection(activeProfile.id,item.id,selection);playItem(playable,queue)}} className="rounded bg-white px-5 py-2.5 font-bold text-black">▶ Play {label}</button><SaveButton item={playable} variant="pill" className="min-h-10 px-4"/></div>:<p role="status" className="text-amber-300">No playback source is currently listed for this title.</p>}
       </div>
+      {isSeries&&<SeriesEpisodes id={item.id.replace(/^tmdb-(?:tv|anime)-/,'')} season={selection.season} episode={selection.episode} onSeason={season=>setSelection({season,episode:1})} onEpisode={episode=>setSelection(old=>({...old,episode}))}/>}
     </div>
   </div>;
 }
