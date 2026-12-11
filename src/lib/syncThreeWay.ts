@@ -6,6 +6,7 @@ import {readEpisodeSelectionForEdit,saveEpisodeSelection,clearEpisodeSelection,t
 import {loadCheckpoint,readCheckpoint,type Checkpoint} from '@/lib/syncCheckpoint';
 import {readSavedListForEdit,removeSavedItems} from '@/lib/myList';
 import {checkRemote,uploadEncryptedWithReceipt,type SyncCredentials,type Receipt} from '@/lib/syncLab';
+import type {SyncCollection} from '@/lib/syncCollectionModel';
 
 type Value=PlanStatus|EpisodeSelection|null;
 type Change={id:string;title:string;kind:'label'|'episode';before:Value;after:Value};
@@ -15,7 +16,7 @@ const ep=(bundle:Bundle,id:string)=>bundle.version===2?bundle.episodes[id]||null
 const label=(bundle:Bundle,id:string)=>bundle.labels[id]||null;
 // Compare only portable title data and all represented dependencies. A title deletion
 // is automatic only when the surviving side still matches the common checkpoint.
-function titleFingerprint(bundle:Bundle,id:string){const title=bundle.titles.titles.find(t=>t.id===id);if(!title)return null;return JSON.stringify({title,label:label(bundle,id),episode:ep(bundle,id),collections:bundle.collections.collections.filter(c=>c.items.includes(id)).map(c=>c.name).sort()})}
+function titleFingerprint(bundle:Bundle,id:string,collections?:SyncCollection[]){const title=bundle.titles.titles.find(t=>t.id===id);if(!title)return null;return JSON.stringify({title,label:label(bundle,id),episode:ep(bundle,id),collections:collections?collections.filter(c=>c.items.includes(id)).map(c=>c.id).sort():bundle.collections.collections.filter(c=>c.items.includes(id)).map(c=>c.name).sort()})}
 function checkLineage(base:Checkpoint,remote:Receipt){if(base.epoch!==remote.epoch||remote.sequence<base.sequence||(remote.sequence===base.sequence&&remote.revision!==base.revision))throw Error('The lab copy was reset or its history is inconsistent. Do not use this checkpoint; compare without it.');}
 /** Three-way manual labels, episode choices and unambiguous saved-title removals.
  * Collection deletions and renames remain additive, deliberately. */
@@ -23,12 +24,12 @@ export async function previewThreeWay(profile:string,c:SyncCredentials,remote:Re
  const {record,bundle:base}=await loadCheckpoint(profile,c);const remoteBundle=parseBundle(await (await import('@/lib/encryptedTransfer')).decryptBundle(remote.encrypted,c.recoveryKey));return buildThreeWayPreview(profile,base,remoteBundle,record,remote);
 }
 /** Shared comparison for the separately encrypted unified lab format. */
-export function buildThreeWayPreview(profile:string,baseInput:Bundle,remoteInput:Bundle,record:Checkpoint,remote:Receipt){
+export function buildThreeWayPreview(profile:string,baseInput:Bundle,remoteInput:Bundle,record:Checkpoint,remote:Receipt,identities?:{base:SyncCollection[];local:SyncCollection[];remote:SyncCollection[]}){
  const base=parseBundle(baseInput),remoteBundle=parseBundle(remoteInput);checkLineage(record,remote);
  const local=makeBundleWithEpisodes(profile).bundle,merged=previewReconcile(profile,remoteBundle);if(merged.bundle.version!==2)throw Error('Unsupported merge.');
  const baseIds=new Set(base.titles.titles.map(x=>x.id)),localIds=new Set(local.titles.titles.map(x=>x.id)),remoteIds=new Set(remoteBundle.titles.titles.map(x=>x.id));
  const titleRemovals:{id:string;title:string;deletedBy:'local'|'remote'}[]=[],titleConflicts:{id:string;title:string;deletedBy:'local'|'remote';changed:string[]}[]=[];
- for(const id of baseIds){const l=localIds.has(id),r=remoteIds.has(id);if(l===r)continue;const deletedBy=l?'remote':'local',survivor=l?local:remoteBundle,title=survivor.titles.titles.find(t=>t.id===id)!;if(titleFingerprint(base,id)===titleFingerprint(survivor,id))titleRemovals.push({id,title:title.title,deletedBy});else{const changed:string[]=[];if(JSON.stringify(base.titles.titles.find(t=>t.id===id))!==JSON.stringify(title))changed.push('title details');if(!same(label(base,id),label(survivor,id)))changed.push('watch label');if(!same(ep(base,id),ep(survivor,id)))changed.push('episode selection');const memberships=(b:Bundle)=>b.collections.collections.filter(c=>c.items.includes(id)).map(c=>c.name).sort();if(JSON.stringify(memberships(base))!==JSON.stringify(memberships(survivor)))changed.push('collection membership');titleConflicts.push({id,title:title.title,deletedBy,changed})}}
+ for(const id of baseIds){const l=localIds.has(id),r=remoteIds.has(id);if(l===r)continue;const deletedBy=l?'remote':'local',survivor=l?local:remoteBundle,title=survivor.titles.titles.find(t=>t.id===id)!;const baseCollections=identities?.base,survivorCollections=l?identities?.local:identities?.remote;if(titleFingerprint(base,id,baseCollections)===titleFingerprint(survivor,id,survivorCollections))titleRemovals.push({id,title:title.title,deletedBy});else{const changed:string[]=[];if(JSON.stringify(base.titles.titles.find(t=>t.id===id))!==JSON.stringify(title))changed.push('title details');if(!same(label(base,id),label(survivor,id)))changed.push('watch label');if(!same(ep(base,id),ep(survivor,id)))changed.push('episode selection');const memberships=(b:Bundle,cs?:SyncCollection[])=>cs?cs.filter(c=>c.items.includes(id)).map(c=>c.id).sort():b.collections.collections.filter(c=>c.items.includes(id)).map(c=>c.name).sort();if(JSON.stringify(memberships(base,baseCollections))!==JSON.stringify(memberships(survivor,survivorCollections)))changed.push('collection membership');titleConflicts.push({id,title:title.title,deletedBy,changed})}}
  const removedIds=new Set(titleRemovals.map(x=>x.id));
  // Refuse a destructive operation against duplicate local IDs; portable export collapses them.
  const localSaved=readSavedListForEdit(profile),localSavedBefore=JSON.stringify(localSaved),watchPlanBefore=JSON.stringify(readWatchPlan(profile));for(const removal of titleRemovals)if(removal.deletedBy==='remote'&&localSaved.filter(x=>x.id===removal.id).length!==1)throw Error('This device has duplicate saved title IDs. No changes were made.');
