@@ -29,6 +29,9 @@ export async function admitSyncPreview(req,env){
  const init={method:req.method,headers:h,redirect:'manual'};if(req.method==='PUT'){init.body=req.body;init.duplex='half'}
  try{
   const response=await env.SYNC_PREVIEW_VAULT.fetch(new Request(`https://sync-vault.invalid/v1/vault/${match[1]}`,init));
+  // Only an admitted, routed vault lookup can declare absence. A gateway 404 must not.
+  // The underlying vault deliberately hides wrong verifier and missing vault alike.
+  if(req.method==='GET'&&response.status===404)return new Response(JSON.stringify({missing:true}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store','x-content-type-options':'nosniff'}});
   const out=new Headers({'cache-control':'no-store','x-content-type-options':'nosniff','content-type':'application/json'});
   return new Response(response.body,{status:response.status,headers:out});
  }catch{return unavailable()}
