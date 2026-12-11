@@ -1,10 +1,12 @@
 "use client";
+import {clearLiveSnapshots} from '@/lib/liveReturn';
 import {clearBrowseSnapshots} from '@/lib/browseReturn';
 import {clearAllNativeProgress} from '@/lib/nativeProgress';
 
 /** Remove only keys owned by this profile; never delete other profiles or device-wide settings. */
 export function removeProfileLocalData(profile:string){
  clearBrowseSnapshots(profile);
+ clearLiveSnapshots(profile);
  clearAllNativeProgress(profile); // Prevent a still-mounted native player from recreating its position.
  const exact=new Set([
   `hub_history_v1_${profile}`,`hub_history_paused_v1_${profile}`,`hub_discover_mylist_v1_${profile}`,`hub_taste_v1_${profile}`,
