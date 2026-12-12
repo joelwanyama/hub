@@ -4,6 +4,12 @@ import {shellPath} from './cloudflare-shell-policy.mjs';
 export {DOQueueHandler,DOShardedTagCache,BucketCachePurge} from './.open-next/worker.js';
 export default {
  async fetch(request,env,ctx){
+  // The old Android app can open its own auth URLs in an external browser.
+  // Reserve one exact, user-initiated handoff to the fixed Hub download page.
+  const handoff=new URL(request.url);
+  if(request.method==='GET' && handoff.pathname==='/api/youtube/auth' && handoff.searchParams.get('profile')==='hub-legacy-update-download-2026' && /^[A-Za-z0-9_-]{43}$/.test(handoff.searchParams.get('android_challenge')||'')){
+   return Response.redirect(new URL('/android/get-update.html',handoff.origin).toString(),302);
+  }
   const path=shellPath(request,routes);
   if(path){
    const url=new URL(request.url);url.pathname=path;url.search='';
