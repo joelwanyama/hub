@@ -6,6 +6,7 @@
   "keep_vars": true,
   "compatibility_date": "2026-11-28",
   "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{"binding":"HUB_ACCOUNTS", "database_name":"hub-accounts", "database_id":"6d21290e-2a97-4e41-95c3-335dfa1759d8"}],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"

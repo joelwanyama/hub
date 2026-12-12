@@ -1,0 +1,6 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {ACCOUNT_PROFILE,identityName} from '@/lib/google-identity';
+import {readAccountSession,revokeAccountSession} from '@/lib/account-session';
+const headers={'Cache-Control':'no-store'};
+export async function GET(req:NextRequest){const secret=process.env.GOOGLE_CLIENT_SECRET,token=req.cookies.get(identityName(ACCOUNT_PROFILE))?.value||'';if(!secret||!token)return NextResponse.json({connected:false},{status:401,headers});try{const session=await readAccountSession(secret,token);if(!session)return NextResponse.json({connected:false},{status:401,headers});return NextResponse.json({connected:true,name:session.identity.name,email:session.identity.email,accountId:session.accountId},{headers})}catch{return NextResponse.json({error:'Account service unavailable'},{status:503,headers})}}
+export async function DELETE(req:NextRequest){if(req.headers.get('origin')!==req.nextUrl.origin)return NextResponse.json({error:'Not allowed'},{status:403,headers});try{await revokeAccountSession(req.cookies.get(identityName(ACCOUNT_PROFILE))?.value||'');const r=NextResponse.json({connected:false},{headers});r.cookies.delete({name:identityName(ACCOUNT_PROFILE),path:'/'});return r}catch{return NextResponse.json({error:'Account service unavailable'},{status:503,headers})}}
