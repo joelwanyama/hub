@@ -44,8 +44,8 @@ public final class MainActivity extends Activity {
   private static final String HOME = "https://hub-cloudflare.hub-2d4.workers.dev/";
   private WebView web;
   private static java.lang.ref.WeakReference<MainActivity> activeActivity=new java.lang.ref.WeakReference<>(null);
-  static void deliverMediaCommand(String action){MainActivity a=activeActivity.get();if(a!=null)a.runOnUiThread(()->a.dispatchMediaCommand(action));}
-  void dispatchMediaCommand(String action){if(web!=null&&("play".equals(action)||"pause".equals(action)))web.evaluateJavascript("window.dispatchEvent(new CustomEvent('hub:media-command',{detail:'"+action+"'}))",null);}
+  static void deliverMediaCommand(String action,long ms){MainActivity a=activeActivity.get();if(a!=null)a.runOnUiThread(()->a.dispatchMediaCommand(action,ms));}
+  void dispatchMediaCommand(String action,long ms){if(web==null)return;String value;if("play".equals(action)||"pause".equals(action))value="'"+action+"'";else if("seek".equals(action)&&ms>=0&&ms<=604800000L)value="{seek:"+(ms/1000.0)+"}";else return;web.evaluateJavascript("window.dispatchEvent(new CustomEvent('hub:media-command',{detail:"+value+"}))",null);}
   private HubUpdater updater;
   private HubAdblock adblock;
   private volatile String topPage;
@@ -132,7 +132,7 @@ public final class MainActivity extends Activity {
     WebViewCompat.addWebMessageListener(view,"HubNative",Collections.singleton("https://hub-cloudflare.hub-2d4.workers.dev"),(v,message,origin,main,reply)->{
       if(!main||!"https".equals(origin.getScheme())||!"hub-cloudflare.hub-2d4.workers.dev".equals(origin.getHost()))return;
       try{String raw=message.getData();if(raw==null||raw.length()>16000)return;JSONObject j=new JSONObject(raw);String id=j.optString("id"),op=j.optString("op");if(!id.matches("[a-zA-Z0-9_-]{1,64}"))return;
-        if("media".equals(op)){String state=j.optString("state"),title=j.optString("title"),artist=j.optString("artist");runOnUiThread(()->HubMediaService.update(this,state,title,artist));pushReply(reply,id,null,null);
+        if("media".equals(op)){String state=j.optString("state"),title=j.optString("title"),artist=j.optString("artist"),artwork=j.optString("artwork");double position=j.optDouble("position",0),duration=j.optDouble("duration",0);runOnUiThread(()->HubMediaService.update(this,state,title,artist,artwork,position,duration));pushReply(reply,id,null,null);
         }else if("player".equals(op)){playerOpen=j.optBoolean("active",false);pushReply(reply,id,null,null);
         }else if("enable".equals(op)){
           if(!pushPermission()){if(pendingPush!=null){pushReply(reply,id,null,"Permission request already open.");return;}pendingPush=reply;pendingPushId=id;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},PUSH_PERMISSION);}
