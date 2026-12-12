@@ -1,9 +1,19 @@
 package com.hub.staging;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.net.Uri;
+import android.content.pm.PackageManager;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.util.Base64;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,18 +22,34 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebResourceError;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewFeature;
+import androidx.webkit.JavaScriptReplyProxy;
+import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
+import java.util.Collections;
 
 /** App shell: the site runs in Android System WebView, not a separate browser. */
 public final class MainActivity extends Activity {
   private static final String HOME = "https://hub-cloudflare.hub-2d4.workers.dev/";
   private WebView web;
   private HubUpdater updater;
+  private HubAdblock adblock;
+  private volatile String topPage;
+  private WebViewAssetLoader assetLoader;
+  private JavaScriptReplyProxy pendingPush;
+  private String pendingPushId;
+  private static final int PUSH_PERMISSION=452;
+  private Uri pendingOAuthReturn;
+  private String pendingNotificationPath;
   private FrameLayout root;
   private View fullScreenView;
   private WebChromeClient.CustomViewCallback fullScreenCallback;
@@ -31,7 +57,10 @@ public final class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
+    pendingOAuthReturn=getIntent()!=null?getIntent().getData():null;
+    pendingNotificationPath=notificationPath(getIntent());
     updater=new HubUpdater(this);
+    adblock=new HubAdblock(this);adblock.start();
     getWindow().setStatusBarColor(Color.rgb(5,5,9));
     getWindow().setNavigationBarColor(Color.rgb(5,5,9));
     root = new FrameLayout(this);
@@ -52,6 +81,7 @@ public final class MainActivity extends Activity {
     web = new WebView(this);
     web.setBackgroundColor(Color.BLACK);
     WebSettings settings = web.getSettings();
+    settings.setUserAgentString(settings.getUserAgentString()+" HubAndroid/2");
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
     settings.setMediaPlaybackRequiresUserGesture(true);
@@ -63,21 +93,101 @@ public final class MainActivity extends Activity {
     CookieManager.getInstance().setAcceptCookie(true);
     CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
     WebView.setWebContentsDebuggingEnabled(false);
+    assetLoader=new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
+    installPushBridge(web);
     web.setWebViewClient(new HubClient());
     web.setWebChromeClient(new HubChrome());
     root.addView(web, 0, new FrameLayout.LayoutParams(-1,-1));
     if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
+    finishOAuthReturn();
+    openNotificationPath();
   }
   @Override protected void onResume(){super.onResume();if(updater!=null)updater.check();}
+  private boolean pushPermission(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
+  private void pushReply(JavaScriptReplyProxy reply,String id,String token,String error){try{JSONObject result=new JSONObject().put("id",id);if(token!=null)result.put("token",token);if(error!=null)result.put("error",error);runOnUiThread(()->reply.postMessage(result.toString()));}catch(Exception ignored){}}
+  private void activatePush(JavaScriptReplyProxy reply,String id){
+    HubMessagingService.ensureChannel(this);FirebaseMessaging f=FirebaseMessaging.getInstance();f.setAutoInitEnabled(true);
+    f.getToken().addOnCompleteListener(task->{if(task.isSuccessful()&&task.getResult()!=null){getSharedPreferences("hub_push",MODE_PRIVATE).edit().putBoolean("enabled",true).apply();pushReply(reply,id,task.getResult(),null);}else{f.setAutoInitEnabled(false);pushReply(reply,id,null,"Could not enable notifications.");}});
+  }
+  private void installPushBridge(WebView view){
+    if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+    WebViewCompat.addWebMessageListener(view,"HubNative",Collections.singleton("https://hub-cloudflare.hub-2d4.workers.dev"),(v,message,origin,main,reply)->{
+      if(!main||!"https".equals(origin.getScheme())||!"hub-cloudflare.hub-2d4.workers.dev".equals(origin.getHost()))return;
+      try{String raw=message.getData();if(raw==null||raw.length()>16000)return;JSONObject j=new JSONObject(raw);String id=j.optString("id"),op=j.optString("op");if(!id.matches("[a-zA-Z0-9_-]{1,64}"))return;
+        if("enable".equals(op)){
+          if(!pushPermission()){if(pendingPush!=null){pushReply(reply,id,null,"Permission request already open.");return;}pendingPush=reply;pendingPushId=id;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},PUSH_PERMISSION);}
+          else activatePush(reply,id);
+        }else if("token".equals(op)){
+          if(!pushPermission()||!getSharedPreferences("hub_push",MODE_PRIVATE).getBoolean("enabled",false)){pushReply(reply,id,null,"Notifications are off.");return;}
+          FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task->{if(task.isSuccessful()&&task.getResult()!=null)pushReply(reply,id,task.getResult(),null);else pushReply(reply,id,null,"Notifications unavailable.");});
+        }else if("configure".equals(op)){
+          String cap=j.optString("capability");JSONObject prefs=j.optJSONObject("preferences");
+          if(!cap.matches("[A-Za-z0-9_-]{43}")||prefs==null||prefs.toString().length()>12000){pushReply(reply,id,null,"Invalid notification settings.");return;}
+          java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
+            boolean refresh;
+            synchronized(HubPushRefresh.LOCK){if(!getSharedPreferences("hub_push",MODE_PRIVATE).getBoolean("enabled",false)){pushReply(reply,id,null,"Notifications are off.");return;}android.content.SharedPreferences store=getSharedPreferences("hub_push",MODE_PRIVATE);store.edit().putString("capability",cap).putString("preferences",prefs.toString()).apply();refresh=!store.getString("refresh_token","").isEmpty();}
+            if(refresh)HubPushRefresh.schedule(MainActivity.this);pushReply(reply,id,null,null);
+          });
+        }else if("disable".equals(op)){
+          java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
+            synchronized(HubPushRefresh.LOCK){getSharedPreferences("hub_push",MODE_PRIVATE).edit().clear().apply();}
+            HubPushRefresh.cancel(MainActivity.this);FirebaseMessaging f=FirebaseMessaging.getInstance();f.setAutoInitEnabled(false);
+            f.deleteToken().addOnCompleteListener(task->pushReply(reply,id,null,task.isSuccessful()?null:"Could not disable notifications."));
+          });
+        }
+      }catch(Exception ignored){}
+    });
+  }
+  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+    super.onRequestPermissionsResult(code,permissions,results);
+    if(code!=PUSH_PERMISSION||pendingPush==null)return;JavaScriptReplyProxy reply=pendingPush;String id=pendingPushId;pendingPush=null;pendingPushId=null;
+    if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)activatePush(reply,id);else pushReply(reply,id,null,"Notification permission denied.");
+  }
+  private void startAuthorization(Uri source,boolean google){
+    String profile=google?"hub-account":source.getQueryParameter("profile");
+    if(profile==null||!profile.matches("[a-zA-Z0-9_-]{1,100}")||"prof-kids".equals(profile)){Toast.makeText(this,"Choose a profile first.",Toast.LENGTH_LONG).show();return;}
+    try{
+      byte[] random=new byte[32];new SecureRandom().nextBytes(random);
+      String verifier=Base64.encodeToString(random,Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);
+      byte[] digest=MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+      String challenge=Base64.encodeToString(digest,Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);
+      getSharedPreferences("hub_oauth",MODE_PRIVATE).edit().putString("verifier",verifier).putLong("started",System.currentTimeMillis()).apply();
+      Uri auth=Uri.parse(HOME).buildUpon().encodedPath(google?"/api/google/auth":"/api/youtube/auth").appendQueryParameter("profile",profile).appendQueryParameter("android_challenge",challenge).build();
+      Intent browser=new Intent(Intent.ACTION_VIEW,auth).addCategory(Intent.CATEGORY_BROWSABLE);startActivity(browser);
+    }catch(ActivityNotFoundException ex){Toast.makeText(this,"A browser is needed to connect YouTube.",Toast.LENGTH_LONG).show();}
+    catch(Exception ex){Toast.makeText(this,"Could not start YouTube sign-in.",Toast.LENGTH_LONG).show();}
+  }
+  private static String notificationPath(Intent intent){if(intent==null)return null;String path=intent.getStringExtra("hub_path");if(path==null)path=intent.getStringExtra("path");return NotificationRoute.safe(path);}
+  private void openNotificationPath(){if(web==null||pendingNotificationPath==null)return;String path=pendingNotificationPath;pendingNotificationPath=null;web.loadUrl(HOME.substring(0,HOME.length()-1)+path);}
+  @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);pendingOAuthReturn=intent==null?null:intent.getData();pendingNotificationPath=notificationPath(intent);finishOAuthReturn();openNotificationPath();}
+  private void finishOAuthReturn(){
+    if(web==null||pendingOAuthReturn==null)return;Uri uri=pendingOAuthReturn;pendingOAuthReturn=null;
+    if(!"hub-preview".equals(uri.getScheme())||!("youtube-callback".equals(uri.getHost())||"google-callback".equals(uri.getHost()))||uri.getPath()!=null&&!uri.getPath().isEmpty())return;
+    boolean google="google-callback".equals(uri.getHost());
+    String ticket=uri.getQueryParameter("ticket");android.content.SharedPreferences prefs=getSharedPreferences("hub_oauth",MODE_PRIVATE);String verifier=prefs.getString("verifier","");long started=prefs.getLong("started",0),age=System.currentTimeMillis()-started;
+    if(ticket==null||!ticket.matches("[A-Za-z0-9_-]{1,10000}")||!verifier.matches("[A-Za-z0-9_-]{43}")||age<0||age>600000){Toast.makeText(this,"Sign-in expired. Please try again.",Toast.LENGTH_LONG).show();return;}
+    prefs.edit().clear().apply();String body="ticket="+ticket+"&verifier="+verifier;
+    web.postUrl(HOME+(google?"api/google/android-complete":"api/youtube/android-complete"),body.getBytes(StandardCharsets.US_ASCII));
+  }
   private boolean handleUri(Uri uri) {
     if (uri == null) return true;
     String scheme = uri.getScheme();
     return !("https".equalsIgnoreCase(scheme) && uri.getHost() != null && uri.getUserInfo() == null);
   }
+  private void showProtectionSettings(){
+    boolean active=adblock.enabled();
+    new AlertDialog.Builder(this).setTitle("Content blocking").setMessage("Blocking can affect some players. Turn it off if a video does not work. YouTube and sign-in are excluded.").setNegativeButton("Cancel",null).setPositiveButton(active?"Turn off":"Turn on",(d,w)->adblock.setEnabled(!active)).show();
+  }
   private final class HubClient extends WebViewClient {
     @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-      return handleUri(request.getUrl());
+      Uri uri=request.getUrl();
+      if(request.isForMainFrame() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && ("/api/youtube/auth".equals(uri.getPath())||"/api/google/auth".equals(uri.getPath()))){startAuthorization(uri,"/api/google/auth".equals(uri.getPath()));return true;}
+      if(request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && "/android/licenses".equals(uri.getPath()) && uri.getQuery()==null && uri.getFragment()==null){web.loadUrl("https://appassets.androidplatform.net/assets/licenses/index.html");return true;}
+      if(request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && "/android/settings".equals(uri.getPath()) && uri.getQuery()==null && uri.getFragment()==null){showProtectionSettings();return true;}
+      return handleUri(uri);
     }
+    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){topPage=url;super.onPageStarted(view,url,favicon);}
+    @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){WebResourceResponse asset=assetLoader.shouldInterceptRequest(request.getUrl());if(asset!=null)return asset;WebResourceResponse blocked=adblock.filter(request,topPage);return blocked!=null?blocked:super.shouldInterceptRequest(view,request);}
     @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
       if (request.isForMainFrame()) Toast.makeText(MainActivity.this, "Could not load this page. Check your connection and try again.", Toast.LENGTH_LONG).show();
     }
