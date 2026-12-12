@@ -12,11 +12,11 @@ export async function sendFcm(env, registration, message, options={}) {
   const now=Math.floor((options.now?.() ?? Date.now())/1000), request=options.fetch || fetch;
   if(!cached||cached.email!==email||cached.project!==project||cached.key!==pem||cached.until<=now+60){
     let der;try{const body=pem.replace(/\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');der=Uint8Array.from(atob(body),c=>c.charCodeAt(0))}catch{throw new Error('Invalid FCM key')}
-    const key=await crypto.subtle.importKey('pkcs8',der,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+    let key;try{key=await crypto.subtle.importKey('pkcs8',der,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign'])}catch{throw new Error('FCM_KEY_IMPORT_FAILED')}
     const head=b64url(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'})));
     const claims=b64url(enc.encode(JSON.stringify({iss:email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})));
-    const input=`${head}.${claims}`;const signature=b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(input)));
-    const response=await request('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:`${input}.${signature}`}),redirect:'error',signal:AbortSignal.timeout(10000)});
+    const input=`${head}.${claims}`;let signature;try{signature=b64url(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(input)))}catch{throw new Error('FCM_JWT_SIGN_FAILED')}
+    let response;try{response=await request('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:`${input}.${signature}`}),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{throw new Error('FCM_TOKEN_NETWORK_ERROR')}
     if(!response.ok)throw new Error('FCM authorization failed');const data=await response.json();if(typeof data.access_token!=='string'||!Number.isFinite(data.expires_in)||data.expires_in<120)throw new Error('Invalid FCM authorization response');
     cached={email,project,key:pem,token:data.access_token,until:now+Math.min(data.expires_in,3600)};
   }
