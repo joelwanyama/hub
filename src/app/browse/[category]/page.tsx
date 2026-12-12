@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { getCategory } from "@/lib/categories";
@@ -45,6 +45,9 @@ export default function BrowseCategoryPage() {
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [pageInfo,setPageInfo]=useState({page:1,hasMore:false,loading:false,error:false,limitReached:false});
+  const pageController=useRef<AbortController|null>(null);
+  const pageContext=useRef(0);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
@@ -64,6 +67,8 @@ export default function BrowseCategoryPage() {
       return;
     }
     let cancelled = false;
+    pageContext.current++;pageController.current?.abort();pageController.current=null;
+    setPageInfo({page:1,hasMore:false,loading:false,error:false,limitReached:false});
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     setLoading(true);
@@ -107,7 +112,7 @@ export default function BrowseCategoryPage() {
         } else {
           const kind = config!.slug === "anime" ? "anime" : config!.slug === "films" ? "films" : "series";
           const year = (config!.slug === "films" || config!.slug === "series") && releaseYear ? `&year=${releaseYear}` : "";
-          const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`;
+          const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}${["films","series"].includes(config!.slug)?"&page=1":""}`;
           // Display a useful source as soon as it arrives; a slow secondary source
           // must not hide already available results. The final result still reports
           // a complete failure only when neither source provided anything.
@@ -116,6 +121,7 @@ export default function BrowseCategoryPage() {
           const [catalog, discovery] = await Promise.allSettled([catalogRequest, discoveryRequest]);
           if (!cancelled) {
             setEntertainmentItems(catalog.status === "fulfilled" && Array.isArray(catalog.value.items) ? catalog.value.items : []);
+            if (catalog.status === "fulfilled") setPageInfo({page:1,hasMore:catalog.value.hasMore===true,loading:false,error:false,limitReached:catalog.value.limitReached===true});
             setDiscoverItems(discovery.status === "fulfilled" && Array.isArray(discovery.value.items) ? discovery.value.items : []);
             setLoadError(catalog.status === "rejected" || discovery.status === "rejected");
           }
@@ -132,8 +138,25 @@ export default function BrowseCategoryPage() {
       cancelled = true;
       window.clearTimeout(timeout);
       controller.abort();
+      pageController.current?.abort();pageController.current=null;
     };
   }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category]);
+
+  async function loadMore(){
+    if(!["films","series"].includes(category)||pageInfo.loading||!pageInfo.hasMore||pageController.current)return;
+    const controller=new AbortController(),context=pageContext.current,next=pageInfo.page+1;
+    pageController.current=controller;setPageInfo(v=>({...v,loading:true,error:false}));
+    const year=releaseYear?`&year=${encodeURIComponent(releaseYear)}`:'';
+    try{
+      const response=await fetch(`/api/entertainment?category=${category}&filter=${encodeURIComponent(debouncedFilter)}${year}&page=${next}`,{signal:controller.signal});
+      if(!response.ok)throw Error('Could not load more');const data=await response.json();
+      if(controller.signal.aborted||pageContext.current!==context)return;
+      if(!Array.isArray(data.items)||data.page!==next)throw Error('Invalid catalogue response');
+      setEntertainmentItems(old=>{const ids=new Set(old.map(x=>x.id));return [...old,...data.items.filter((x:EntertainmentItem)=>{if(!x||typeof x.id!=='string'||ids.has(x.id))return false;ids.add(x.id);return true})]});
+      setPageInfo({page:next,hasMore:data.hasMore===true,loading:false,error:false,limitReached:data.limitReached===true});
+    }catch{if(!controller.signal.aborted&&pageContext.current===context)setPageInfo(v=>({...v,loading:false,error:true}))}
+    finally{if(pageController.current===controller)pageController.current=null}
+  }
 
   if (!config) {
     return (
@@ -261,6 +284,9 @@ export default function BrowseCategoryPage() {
                   </div>
                 ))}
               </div>
+              {pageInfo.hasMore&&<button type="button" onClick={()=>void loadMore()} disabled={pageInfo.loading} className="mt-5 rounded border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-50">{pageInfo.loading?'Loading more…':pageInfo.error?'Retry loading more':'Load more titles'}</button>}
+              {pageInfo.error&&<p role="status" className="mt-2 text-sm text-amber-200">More titles could not be loaded. Your current results are still here.</p>}
+              {pageInfo.limitReached&&<p className="mt-2 text-sm text-zinc-400">You have reached the available page limit for this selection.</p>}
             </section>
           )}
 

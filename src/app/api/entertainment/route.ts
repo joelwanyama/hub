@@ -65,16 +65,17 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
   });
 }
 
-async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null): Promise<EntertainmentItem[]> {
+async function fetchTmdbResult(type: "movie" | "tv", genre:string, search:string, homeCycle:number|null=null, year:number|null=null, page?:number): Promise<{items:EntertainmentItem[];hasMore:boolean;limitReached:boolean}> {
   const apiKey = process.env.TMDB_API_KEY;
-  if (!apiKey) return [];
+  if (!apiKey) {if(page!==undefined)throw Error("Catalogue unavailable");return {items:[],hasMore:false,limitReached:false}}
 
   const {endpoint,params}=buildTmdbRequest(type,apiKey,genre,search,homeCycle,year);
-  const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 } });
-  if (!res.ok) return [];
+  if(page!==undefined)params.set("page",String(page));
+  const res = await fetch(`https://api.themoviedb.org/3/${endpoint}?${params}`, { next: { revalidate: 1800 },signal:AbortSignal.timeout(10000) });
+  if (!res.ok) {if(page!==undefined)throw Error("Catalogue unavailable");return {items:[],hasMore:false,limitReached:false}}
   const json = await res.json();
   const results = Array.isArray(json.results) ? json.results : [];
-  return results.slice(0, 24).map((item: Record<string, unknown>) => ({
+  const items:EntertainmentItem[]=results.slice(0, 24).map((item: Record<string, unknown>) => ({
     id: `tmdb-${type}-${item.id}`,
     kind: type === "movie" ? "film" : "series",
     title: (item.title as string) || (item.name as string) || "Untitled",
@@ -90,7 +91,10 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, home
     releaseDate: typeof (type === "movie" ? item.release_date : item.first_air_date) === "string" ? String(type === "movie" ? item.release_date : item.first_air_date) : '',
     score: typeof item.vote_average === "number" ? `${Math.round(item.vote_average * 10)}%` : null,
   }));
+  const total=Number.isInteger(json.total_pages)&&json.total_pages>0?json.total_pages:0;
+  return {items,hasMore:page!==undefined&&page<20&&page<total,limitReached:page===20&&total>20};
 }
+async function fetchTmdb(type:"movie"|"tv",genre:string,search:string,homeCycle:number|null=null,year:number|null=null):Promise<EntertainmentItem[]>{return (await fetchTmdbResult(type,genre,search,homeCycle,year)).items}
 
 // Metadata fallback only: TMDB's Japanese TV animation is not a complete anime catalogue.
 async function fetchTmdbAnime(filter: string, page=1): Promise<EntertainmentItem[]> {
@@ -121,6 +125,8 @@ export async function GET(req: NextRequest) {
   const rawCycle=searchParams.get('homeCycle');
   const homeCycle=rawCycle!==null&&/^[0-5]$/.test(rawCycle)?Number(rawCycle):null;
   const filter=(searchParams.get('filter')||'').trim().slice(0,80);
+  const rawPage=searchParams.get('page');
+  if(rawPage!==null&&(!/^(?:[1-9]|1[0-9]|20)$/.test(rawPage)||!['films','series'].includes(category)||rawCycle!==null))return NextResponse.json({error:'Invalid or unsupported page'}, {status:400});
   const animeGenres:Record<string,string>={'Action':'Action','Fantasy':'Fantasy','Romance':'Romance','Sci-Fi':'Sci-Fi','Slice of Life':'Slice of Life'};
   if (category === "anime") {
     let items:EntertainmentItem[]=[];
@@ -139,6 +145,7 @@ export async function GET(req: NextRequest) {
   const rawYear=searchParams.get('year');
   const year=parseReleaseYear(rawYear);
   if (rawYear !== null && year === null) return NextResponse.json({error:'Invalid year'}, {status:400});
+  if(rawPage!==null){try{const genre=Object.hasOwn(genres,filter)?genres[filter]:'';const result=await fetchTmdbResult(type,genre,genre?'':filter,null,year,Number(rawPage));return NextResponse.json({category,source:'tmdb',page:Number(rawPage),...result})}catch{return NextResponse.json({error:'Featured titles unavailable'}, {status:503})}}
   const tmdbItems = await fetchTmdb(type,genres[filter]||'',genres[filter]?'':filter,homeCycle,year);
   if (tmdbItems.length > 0) {
     return NextResponse.json({ category, source: "tmdb", items: tmdbItems });
