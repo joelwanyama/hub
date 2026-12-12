@@ -1,6 +1,7 @@
 package com.hub.staging;
 
 import android.app.Activity;
+import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -34,6 +35,18 @@ public final class MainActivity extends Activity {
     root = new FrameLayout(this);
     root.setBackgroundColor(Color.BLACK);
     setContentView(root);
+    if (state != null) { initializeWeb(state); return; }
+    // Show the staging intro immediately rather than waiting for WebView startup.
+    IntroView intro = new IntroView(this);
+    root.addView(intro, new FrameLayout.LayoutParams(-1,-1));
+    long delay = ValueAnimator.areAnimatorsEnabled() ? LaunchTimeline.DURATION_MS : 0;
+    handler.postDelayed(() -> {
+      if (isFinishing() || isDestroyed()) return;
+      initializeWeb(null);
+      root.removeView(intro);
+    }, delay);
+  }
+  private void initializeWeb(Bundle state) {
     web = new WebView(this);
     web.setBackgroundColor(Color.BLACK);
     WebSettings settings = web.getSettings();
@@ -50,13 +63,8 @@ public final class MainActivity extends Activity {
     WebView.setWebContentsDebuggingEnabled(false);
     web.setWebViewClient(new HubClient());
     web.setWebChromeClient(new HubChrome());
-    root.addView(web, new FrameLayout.LayoutParams(-1,-1));
+    root.addView(web, 0, new FrameLayout.LayoutParams(-1,-1));
     if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
-    if (state == null) {
-      IntroView intro = new IntroView(this);
-      root.addView(intro, new FrameLayout.LayoutParams(-1,-1));
-      handler.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) root.removeView(intro); }, LaunchTimeline.DURATION_MS);
-    }
   }
   private boolean handleUri(Uri uri) {
     if (uri == null) return true;
