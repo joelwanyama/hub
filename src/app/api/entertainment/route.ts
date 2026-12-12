@@ -12,6 +12,7 @@ export interface EntertainmentItem {
   year: number | null;
   score: string | null;
   releaseDate?: string;
+  overview?: string;
 }
 
 async function fetchAniListTrending(genre:string, search:string, page=1): Promise<EntertainmentItem[]> {
@@ -27,6 +28,7 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
           bannerImage
           trailer { id site }
           genres
+          description(asHtml: false)
         }
       }
     }
@@ -52,6 +54,7 @@ async function fetchAniListTrending(genre:string, search:string, page=1): Promis
       kind: "anime",
       title: titleObj?.english || titleObj?.romaji || "Anime",
       subtitle: genres,
+      overview: typeof m.description === "string" ? m.description.slice(0,2000) : "",
       posterUrl: cover?.extraLarge || cover?.large || "",
       backdropUrl: (m.bannerImage as string) || cover?.extraLarge || "",
       trailerEmbedUrl:
@@ -76,6 +79,7 @@ async function fetchTmdb(type: "movie" | "tv", genre:string, search:string, home
     kind: type === "movie" ? "film" : "series",
     title: (item.title as string) || (item.name as string) || "Untitled",
     subtitle: type === "movie" ? "Trending Film" : "Trending Series",
+    overview: typeof item.overview === "string" ? item.overview.slice(0,2000) : "",
     posterUrl: item.poster_path ? `https://image.tmdb.org/t/p/w780${item.poster_path}` : "",
     backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path}` : "",
     trailerEmbedUrl:
@@ -104,7 +108,7 @@ async function fetchTmdbAnime(filter: string, page=1): Promise<EntertainmentItem
   const data=await response.json();
   const results=Array.isArray(data.results)?data.results:[];
   return results.filter((x:{genre_ids?:number[];origin_country?:string[]})=>endpoint!=='search/tv'||(x.genre_ids?.includes(16)&&x.origin_country?.includes('JP'))).slice(0,24).map((item:Record<string,unknown>)=>({
-    id:`tmdb-anime-${item.id}`,kind:'anime',title:(item.name as string)||'Anime',subtitle:'Japanese animation · TV',
+    id:`tmdb-anime-${item.id}`,kind:'anime',title:(item.name as string)||'Anime',subtitle:'Japanese animation · TV',overview:typeof item.overview==='string'?item.overview.slice(0,2000):'',
     posterUrl:item.poster_path?`https://image.tmdb.org/t/p/w780${item.poster_path}`:'',backdropUrl:item.backdrop_path?`https://image.tmdb.org/t/p/w1280${item.backdrop_path}`:'',
     trailerEmbedUrl:`https://vidsrc.to/embed/tv/${item.id}/1/1`,year:null,score:typeof item.vote_average==='number'?`${Math.round(item.vote_average*10)}%`:null,
   }));

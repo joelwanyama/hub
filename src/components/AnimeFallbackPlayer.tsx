@@ -8,7 +8,23 @@ export function AnimeFallbackPlayer({title}:{title:string}) {
  const [season,setSeason]=useState(1),[episode,setEpisode]=useState(1);
  const [playing,setPlaying]=useState(false);
  const [status,setStatus]=useState('Finding this title…');
- useEffect(()=>{let cancelled=false;fetch(`/api/anime/fallback?title=${encodeURIComponent(title)}`).then(r=>r.json()).then(d=>{if(cancelled)return;const results:Match[]=Array.isArray(d.results)?d.results:[];setMatches(results);const normalize=(v:string)=>v.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();const exact=results.filter(m=>normalize(m.title)===normalize(title));if(exact.length===1){setChoice(`${exact[0].type}-${exact[0].id}`);setPlaying(true);setStatus('');}else{setChoice('');setPlaying(false);setStatus(d.error || (results.length?'Choose a matching title.':'No matching title found.'));}}).catch(()=>{if(!cancelled)setStatus('Could not search for an alternate player.');});return()=>{cancelled=true}},[title]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  setMatches([]);setChoice('');setPlaying(false);setSeason(1);setEpisode(1);setStatus('Finding this title…');
+  fetch(`/api/anime/fallback?title=${encodeURIComponent(title)}`,{signal:controller.signal})
+   .then(r=>{if(!r.ok)throw new Error('Title search failed');return r.json()})
+   .then(d=>{
+    if(controller.signal.aborted)return;
+    const results:Match[]=Array.isArray(d.results)?d.results:[];
+    setMatches(results);
+    const normalize=(v:string)=>v.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const exact=results.filter(m=>normalize(m.title)===normalize(title));
+    if(exact.length===1){setChoice(`${exact[0].type}-${exact[0].id}`);setPlaying(true);setStatus('');}
+    else setStatus(results.length?'Choose a matching title.':'No matching title found.');
+   })
+   .catch(()=>{if(!controller.signal.aborted)setStatus('Could not find this title right now.');});
+  return()=>controller.abort();
+ },[title]);
  const match=matches.find(m=>`${m.type}-${m.id}`===choice);
  const src=match ? match.type==='movie' ? `https://vidsrc.to/embed/movie/${match.id}` : `https://vidsrc.to/embed/tv/${match.id}/${season}/${episode}` : '';
  const valid=(value:string,max:number)=>{const x=Number(value);return Number.isFinite(x)?Math.min(max,Math.max(1,Math.trunc(x))):1};

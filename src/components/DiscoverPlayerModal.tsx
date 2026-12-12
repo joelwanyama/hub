@@ -185,7 +185,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         <div style={{display:mode === "video" ? undefined : "none"}}>
           <>
             {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live channels control their broadcasts and may include ads." : isYouTube ? "YouTube controls playback and may show ads; Hub cannot remove them." : "Third-party playback may include ads or redirects. Hub does not control them."}</p>}
-            {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} /> : isAnilist ? (
+            {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} onReturn={onClose} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
                 <details className="mt-3 rounded-lg border border-white/10 p-3"><summary className="cursor-pointer text-sm font-semibold">More options</summary>
