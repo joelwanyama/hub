@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
     // Show the staging intro immediately rather than waiting for WebView startup.
     IntroView intro = new IntroView(this);
     root.addView(intro, new FrameLayout.LayoutParams(-1,-1));
-    long delay = ValueAnimator.areAnimatorsEnabled() ? LaunchTimeline.DURATION_MS : 0;
+    long delay = ValueAnimator.areAnimatorsEnabled() ? IntroView.DURATION : 0;
     handler.postDelayed(() -> {
       if (isFinishing() || isDestroyed()) return;
       initializeWeb(null);
