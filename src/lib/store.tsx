@@ -1,6 +1,8 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {clearBrowseSnapshots} from './browseReturn';
+import {clearListContext} from './listReturn';
 import { CATALOG, getTitleById, getTitlesForProfile } from "./catalog";
 import {
   CatalogTitle,
@@ -160,6 +162,9 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteProfile = useCallback((profileId: string) => {
+    if (!state.profiles.some(p=>p.id===profileId) || state.profiles.length<=1 || profileId==='prof-kids' || state.profiles.filter(p=>!p.isKids).length<=1) return;
+    try{localStorage.removeItem(`hub_custom_lists_v1_${profileId}`)}catch{/* Profile deletion can proceed if storage is unavailable. */}
+    clearBrowseSnapshots(profileId);clearListContext(profileId);
     setState((prev) => {
       if (prev.profiles.length <= 1 || profileId==='prof-kids'  || prev.profiles.filter(p=>!p.isKids).length<=1) return prev;
       const nextProfiles = prev.profiles.filter((p) => p.id !== profileId);
@@ -174,7 +179,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         perProfile: nextPerProfile,
       };
     });
-  }, []);
+  }, [state.profiles]);
 
   const toggleMyList = useCallback((titleId: string) => {
     setState((prev) => {
