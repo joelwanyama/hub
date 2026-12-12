@@ -104,7 +104,7 @@ public final class MainActivity extends Activity {
   }
   @Override protected void onResume(){super.onResume();if(updater!=null)updater.check();}
   private boolean pushPermission(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
-  private void pushReply(JavaScriptReplyProxy reply,String id,String token,String error){try{JSONObject result=new JSONObject().put("id",id);if(token!=null)result.put("token",token);if(error!=null)result.put("error",error);runOnUiThread(()->reply.postMessage(result.toString()));}catch(Exception ignored){}}
+  private void pushReply(JavaScriptReplyProxy reply,String id,String token,String error){try{JSONObject result=new JSONObject().put("id",id);if(token!=null)result.put("token",token);if(error!=null)result.put("error",error);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;try{reply.postMessage(result.toString());}catch(RuntimeException ignored){}});}catch(Exception ignored){}}
   private void activatePush(JavaScriptReplyProxy reply,String id){
     HubMessagingService.ensureChannel(this);FirebaseMessaging f=FirebaseMessaging.getInstance();f.setAutoInitEnabled(true);
     f.getToken().addOnCompleteListener(task->{if(task.isSuccessful()&&task.getResult()!=null){getSharedPreferences("hub_push",MODE_PRIVATE).edit().putBoolean("enabled",true).apply();pushReply(reply,id,task.getResult(),null);}else{f.setAutoInitEnabled(false);pushReply(reply,id,null,"Could not enable notifications.");}});
@@ -132,7 +132,8 @@ public final class MainActivity extends Activity {
           java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
             synchronized(HubPushRefresh.LOCK){getSharedPreferences("hub_push",MODE_PRIVATE).edit().clear().apply();}
             HubPushRefresh.cancel(MainActivity.this);FirebaseMessaging f=FirebaseMessaging.getInstance();f.setAutoInitEnabled(false);
-            f.deleteToken().addOnCompleteListener(task->pushReply(reply,id,null,task.isSuccessful()?null:"Could not disable notifications."));
+            // Stop local refresh first; server unsubscribe must proceed even if token deletion is offline.
+            try{f.deleteToken();}catch(RuntimeException ignored){}pushReply(reply,id,null,null);
           });
         }
       }catch(Exception ignored){}
