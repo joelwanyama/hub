@@ -156,7 +156,6 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         {/* Body */}
         <div>
           <>
-            {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live broadcasts may include ads." : isYouTube ? "YouTube playback may include ads." : "This player may include ads or redirects."}</p>}
             {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} onReturn={onClose} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
@@ -174,7 +173,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
               {(!isYouTube || expanded) && <iframe
                 ref={isYouTube?youtubeFrameRef:undefined}
                 key={`${item.id}-${season}-${episode}-${playerAttempt}`}
-                src={isYouTube ? (()=>{try{const u=new URL(activeEmbedUrl);u.searchParams.set('enablejsapi','1');if(typeof window!=='undefined')u.searchParams.set('origin',window.location.origin);return u.href}catch{return activeEmbedUrl}})() : activeEmbedUrl}
+                src={isYouTube ? (()=>{try{const u=new URL(activeEmbedUrl);u.searchParams.set('enablejsapi','1');u.searchParams.set('autoplay','1');if(typeof window!=='undefined')u.searchParams.set('origin',window.location.origin);return u.href}catch{return activeEmbedUrl}})() : activeEmbedUrl}
                 title={item.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -188,7 +187,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             {!isAnilist && !isLiveTv && !isOpenFilm && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><button type="button" onClick={enterFullScreen} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Full screen</button>{fullScreenError && <span role="status">{fullScreenError}</span>}{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
-        {lyricsStarted&&isYouTube&&<LyricsPanel shown={lyricsOpen} track={item.title} artist={item.creator} clock={yt.clock} state={yt.status}/>}
+        {lyricsStarted&&isYouTube&&<LyricsPanel key={`${activeProfile.id}:${item.id}`} trackKey={`${activeProfile.id}:${item.id}`} shown={lyricsOpen} track={item.title} artist={item.creator} clock={yt.clock} state={yt.status}/>}
         {lyricsStarted&&!isYouTube&&lyricsOpen&&<p role="status" className="p-4 text-sm text-zinc-400">Lyrics timing is not available for this player.</p>}
       </div>
     </div>

@@ -30,7 +30,6 @@ export function AnimeFallbackPlayer({title}:{title:string}) {
  const valid=(value:string,max:number)=>{const x=Number(value);return Number.isFinite(x)?Math.min(max,Math.max(1,Math.trunc(x))):1};
  return <section className="mb-5 rounded-lg border border-white/10 bg-zinc-900 p-4">
   <h4 className="text-sm font-bold text-white">Watch anime</h4>
-  <p className="mt-1 text-xs text-zinc-400">Playback may contain ads.</p>
   <p className="mt-2 text-xs text-zinc-400" role="status">{status}</p>
   {!!matches.length && <div className="mt-3 flex flex-wrap gap-2 items-center">
     <select aria-label="Choose matching title" value={choice} onChange={e=>{setChoice(e.target.value);setPlaying(false)}} className="max-w-full rounded bg-zinc-800 px-2 py-2 text-sm text-white"><option value="">Choose matching title</option>{matches.map(m=><option key={`${m.type}-${m.id}`} value={`${m.type}-${m.id}`}>{m.title} {m.year?`(${m.year})`:''} · {m.type==='tv'?'TV':'Film'}</option>)}</select>

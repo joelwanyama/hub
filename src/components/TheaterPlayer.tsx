@@ -127,12 +127,8 @@ export function TheaterPlayer({ title, initialEpisodeId }: TheaterPlayerProps) {
       vid.playbackRate = playbackRate;
       vid.volume = volume;
       vid.muted = muted;
-      vid.play().catch(() => {
-        // Browser policy fallback: start muted if unmuted autoplay blocked
-        vid.muted = true;
-        setMuted(true);
-        vid.play().catch(() => setIsPlaying(false));
-      });
+      // Never silently mute a film to work around autoplay restrictions.
+      vid.play().catch(() => setIsPlaying(false));
     };
 
     if (vid.readyState >= 1) {

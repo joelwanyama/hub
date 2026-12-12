@@ -7,6 +7,7 @@ import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.net.Uri;
 import android.content.pm.PackageManager;
+import android.content.pm.ActivityInfo;
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.util.Base64;
@@ -51,6 +52,7 @@ public final class MainActivity extends Activity {
   private Uri pendingOAuthReturn;
   private String pendingNotificationPath;
   private FrameLayout root;
+  private int orientationBeforeFullScreen = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
   private View fullScreenView;
   private WebChromeClient.CustomViewCallback fullScreenCallback;
   private final Handler handler = new Handler(Looper.getMainLooper());
@@ -84,7 +86,7 @@ public final class MainActivity extends Activity {
     settings.setUserAgentString(settings.getUserAgentString()+" HubAndroid/2");
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
-    settings.setMediaPlaybackRequiresUserGesture(true);
+    settings.setMediaPlaybackRequiresUserGesture(false);
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
     settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -213,7 +215,9 @@ public final class MainActivity extends Activity {
     }
     @Override public void onShowCustomView(View view, CustomViewCallback callback) {
       if (fullScreenView != null) { callback.onCustomViewHidden(); return; }
+      orientationBeforeFullScreen=getRequestedOrientation();
       fullScreenView=view; fullScreenCallback=callback; web.setVisibility(View.GONE);
+      setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
       root.addView(view,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
     }
     @Override public void onHideCustomView() { closeFullScreen(); }
@@ -221,6 +225,7 @@ public final class MainActivity extends Activity {
   private void closeFullScreen() {
     if(fullScreenView==null)return;
     root.removeView(fullScreenView); fullScreenView=null; web.setVisibility(View.VISIBLE);
+    setRequestedOrientation(orientationBeforeFullScreen);
     if(fullScreenCallback!=null){ WebChromeClient.CustomViewCallback cb=fullScreenCallback;fullScreenCallback=null;cb.onCustomViewHidden(); }
   }
   @Override public void onBackPressed() {
