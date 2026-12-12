@@ -58,10 +58,17 @@ export default function BrowseCategoryPage() {
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
   const {enabled,toggle,ready}=useSources(`browse-${category}`);
+  const titleCategory=["films","series","anime"].includes(category);
+  // This is a temporary view, not a persisted preference: returning to titles always starts clean.
+  const [titleView,setTitleView]=useState<{context:string;view:'titles'|'youtube'}|null>(null);
+  const sourceContext=`${activeProfile.id}:${category}`;
+  const selectedView=titleView?.context===sourceContext?titleView.view:'titles';
+  useEffect(()=>setTitleView(null),[sourceContext]);
   useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
+    if (titleCategory && selectedView === 'youtube') return;
     if (!config) {
       setLoading(false);
       return;
@@ -113,17 +120,11 @@ export default function BrowseCategoryPage() {
           const kind = config!.slug === "anime" ? "anime" : config!.slug === "films" ? "films" : "series";
           const year = (config!.slug === "films" || config!.slug === "series") && releaseYear ? `&year=${releaseYear}` : "";
           const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}${["films","series"].includes(config!.slug)?"&page=1":""}`;
-          // Display a useful source as soon as it arrives; a slow secondary source
-          // must not hide already available results. The final result still reports
-          // a complete failure only when neither source provided anything.
-          const catalogRequest = get(entertainmentUrl).then(value => {if (!cancelled && Array.isArray(value.items) && value.items.length) {setEntertainmentItems(value.items);setLoading(false)}return value});
-          const discoveryRequest = get(discoveryUrl).then(value => {if (!cancelled && Array.isArray(value.items) && value.items.length) {setDiscoverItems(value.items);setLoading(false)}return value});
-          const [catalog, discovery] = await Promise.allSettled([catalogRequest, discoveryRequest]);
+          const catalog = await get(entertainmentUrl);
           if (!cancelled) {
-            setEntertainmentItems(catalog.status === "fulfilled" && Array.isArray(catalog.value.items) ? catalog.value.items : []);
-            if (catalog.status === "fulfilled") setPageInfo({page:1,hasMore:catalog.value.hasMore===true,loading:false,error:false,limitReached:catalog.value.limitReached===true});
-            setDiscoverItems(discovery.status === "fulfilled" && Array.isArray(discovery.value.items) ? discovery.value.items : []);
-            setLoadError(catalog.status === "rejected" || discovery.status === "rejected");
+            setEntertainmentItems(Array.isArray(catalog.items) ? catalog.items : []);
+            setPageInfo({page:1,hasMore:catalog.hasMore===true,loading:false,error:false,limitReached:catalog.limitReached===true});
+            setDiscoverItems([]);
           }
         }
       } catch {
@@ -140,7 +141,7 @@ export default function BrowseCategoryPage() {
       controller.abort();
       pageController.current?.abort();pageController.current=null;
     };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category, titleCategory, selectedView]);
 
   async function loadMore(){
     if(!["films","series"].includes(category)||pageInfo.loading||!pageInfo.hasMore||pageController.current)return;
@@ -182,7 +183,7 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
+        {(!titleCategory || selectedView === "titles") && <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
@@ -205,12 +206,12 @@ export default function BrowseCategoryPage() {
             className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
           />
           {(category === "films" || category === "series") && <label className="flex items-center gap-2 text-xs text-zinc-300">{category === "films" ? "Release year" : "First aired"}<select aria-label={category === "films" ? "Release year" : "First aired year"} value={releaseYear} onChange={e=>setReleaseYear(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white"><option value="">Any year</option>{Array.from({length:new Date().getFullYear()+3-1888},(_,i)=>new Date().getFullYear()+2-i).map(year=><option key={year} value={year}>{year}</option>)}</select></label>}
-        </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube results.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>
+        </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube videos.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>}
       </div>
 
-      <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
-      {ready&&enabled.youtube&&<YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/>}
-      {ready&&enabled.featured&&<>
+      {titleCategory ? <div className="my-5" role="group" aria-label="Content view"><p className="mb-2 text-xs text-zinc-400">Choose what to browse</p><div className="flex flex-wrap gap-2">{([['titles',category==='films'?'Films':category==='series'?'Series':'Anime'],['youtube','YouTube videos']] as const).map(([view,label])=><button key={view} type="button" aria-pressed={selectedView===view} onClick={()=>setTitleView({context:sourceContext,view})} className={`rounded-full px-4 py-2 text-sm font-bold ${selectedView===view?'bg-white text-black':'bg-zinc-800 text-zinc-300'}`}>{label}</button>)}</div>{selectedView==='youtube'&&<p className="mt-2 text-xs text-zinc-400">YouTube videos may include trailers, clips and other results—not necessarily full titles.</p>}</div> : <SourceControls enabled={enabled} toggle={toggle} label="Featured" />}
+      {((titleCategory && selectedView==='youtube') || (!titleCategory && ready && enabled.youtube))&&<YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/>}
+      {((titleCategory && selectedView==='titles') || (!titleCategory && ready && enabled.featured))&&<>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
         <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Featured topics">

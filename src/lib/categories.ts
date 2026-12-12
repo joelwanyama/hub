@@ -37,8 +37,8 @@ export const CATEGORIES: Record<string, CategoryConfig> = {
   },
   films: {
     slug: "films",
-    title: "Films & Trailers",
-    description: "Trending cinema, African film, and official trailers.",
+    title: "Films",
+    description: "Browse films. Playback availability depends on the source and region.",
     query: "official movie trailer 2026",
     format: "video",
   },
