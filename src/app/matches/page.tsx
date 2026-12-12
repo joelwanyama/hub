@@ -31,8 +31,8 @@ function SportsContent() {
  const refresh=useCallback(()=>{
    inFlight.current?.abort();const controller=new AbortController();inFlight.current=controller;setRefreshing(true);let timedOut=false;
    const timeout=window.setTimeout(()=>{timedOut=true;controller.abort()},20000);
-   fetch('/api/sports',{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();return normalizeMatches(data.matches)}).then(items=>{
-     if(controller.signal.aborted||inFlight.current!==controller)return;setMatches(items);setError('');setUpdated(new Date());
+   fetch('/api/sports',{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();const at=typeof data.updatedAt==='string'?Date.parse(data.updatedAt):NaN;return {items:normalizeMatches(data.matches),at:Number.isFinite(at)?new Date(at):new Date()}}).then(({items,at})=>{
+     if(controller.signal.aborted||inFlight.current!==controller)return;setMatches(items);setError('');setUpdated(at);
    }).catch(()=>{if(inFlight.current===controller&&(!controller.signal.aborted||timedOut))setError('Sports listings are temporarily unavailable.')}).finally(()=>{
      clearTimeout(timeout);if(inFlight.current===controller){inFlight.current=null;setLoading(false);setRefreshing(false)}
    });
@@ -64,8 +64,9 @@ function SportsContent() {
       <label className="sr-only" htmlFor="sports-search">Search teams or competitions</label><input id="sports-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search teams or competitions" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500" />
       <label className="sr-only" htmlFor="sports-competition">Competition</label><select id="sports-competition" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border border-white/15 bg-zinc-900 px-3 py-2.5 text-sm text-white"><option>All competitions</option>{leagues.map(l=><option key={l}>{l}</option>)}</select>
     </div><button onClick={()=>{setSearch('');setFilter('All competitions');setFollowingOnly(false)}} className="mt-2 text-xs underline text-zinc-400">Clear match filters</button></details>
-    <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-xs text-zinc-500">Source: Camel Live · Refreshes approximately every minute{updated ? ` · Last checked ${updated.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : ''}</p><button type="button" onClick={refresh} disabled={refreshing} className="text-xs underline text-zinc-300 disabled:opacity-50">{refreshing?'Refreshing…':'Refresh matches'}</button></div>
+    <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-xs text-zinc-500">Source: Camel Live · Checks approximately every minute{updated ? ` · Last updated ${updated.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}` : ''}</p><button type="button" onClick={refresh} disabled={refreshing} className="text-xs underline text-zinc-300 disabled:opacity-50">{refreshing?'Refreshing…':'Refresh matches'}</button></div>
   </div>
+  {updated && Date.now()-updated.getTime()>180000 && <p role="status" className="mt-4 text-sm text-amber-300">Match updates are delayed. Showing the last available listings.</p>}
   {loading ? <p className="mt-8 text-zinc-400">Loading sports…</p> : error && !matches.length ? <p className="mt-8 text-amber-300">{error} <a className="underline" href="https://www.camel1.tv/" target="_blank" rel="noopener noreferrer">Open Camel Live</a></p> : <>
     {error && <p className="mt-4 text-sm text-amber-300">{error} Showing the last retrieved listings.</p>}
     {!groups.length ? <div className="mt-8 rounded-xl border border-white/10 p-8 text-center text-sm text-zinc-400">No matches for these filters. Try another team or competition.</div> : groups.map(section=><section key={section.group} className="mt-9">

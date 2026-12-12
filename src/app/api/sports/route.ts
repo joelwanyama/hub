@@ -5,7 +5,7 @@ const ORIGIN='https://www.camel1.tv';
 type Match={id:string;home:string;away:string;league:string;status:string;score:string|null;sourceDate:string|null;kickoff:string|null;url:string;group:'live'|'upcoming'};
 export async function GET() {
  try {
-  const response=await fetch(`${ORIGIN}/`,{headers:{'User-Agent':'Mozilla/5.0 (compatible; Hub sports browser)'},next:{revalidate:60},signal:AbortSignal.timeout(12000)});
+  const response=await fetch(`${ORIGIN}/`,{headers:{'User-Agent':'Mozilla/5.0 (compatible; Hub sports browser)'},cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error('Source unavailable');
   const html=await response.text();const doc=parseHTML(html).document;const matches:Match[]=[]; const seen=new Set<string>();
   // Camel renders placeholder time elements; its embedded fixture data has UTC epoch seconds.
@@ -31,6 +31,6 @@ export async function GET() {
    const title=link?.getAttribute('title')||'';const sourceDate=title.match(/\bon (\d{4}-\d{2}-\d{2})\b/)?.[1]||null;
    matches.push({id:url.split('/').filter(Boolean).pop()!,home:teams[0],away:teams[1],league,status:'Upcoming',score:null,sourceDate,kickoff:kickoff(el)||kickoffById.get(url.split('/').filter(Boolean).pop()!)||null,url,group:'upcoming'});
   }
-  return NextResponse.json({matches, source:'Camel Live',note:'Live status is match data, not a guarantee of video.'},{headers:{'Cache-Control':'public, s-maxage=60, stale-while-revalidate=120'}});
+  return NextResponse.json({matches, updatedAt:new Date().toISOString(), source:'Camel Live',note:'Live status is match data, not a guarantee of video.'},{headers:{'Cache-Control':'no-store'}});
  } catch{return NextResponse.json({matches:[],error:'Sports listings are temporarily unavailable.'},{status:502,headers:{'Cache-Control':'no-store'}})}
 }

@@ -6,7 +6,8 @@
   "keep_vars": true,
   "compatibility_date": "2026-11-28",
   "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [{"binding":"HUB_ACCOUNTS", "database_name":"hub-accounts", "database_id":"6d21290e-2a97-4e41-95c3-335dfa1759d8"}],
+  "d1_databases": [{"binding":"HUB_ACCOUNTS", "database_name":"hub-accounts", "database_id":"6d21290e-2a97-4e41-95c3-335dfa1759d8"}, {"binding":"HUB_SPORTS", "database_name":"hub-sports-cache", "database_id":"b5a86308-56c5-4a58-97c7-768a228c3ad7"}],
+  "triggers": {"crons": ["* * * * *"]},
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
