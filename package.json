@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "eslint",
-    "cf:build": "opennextjs-cloudflare build",
+    "cf:build": "opennextjs-cloudflare build && node scripts/prepare-cloudflare-shells.mjs",
     "cf:preview": "opennextjs-cloudflare preview --ip 0.0.0.0",
     "cf:deploy": "opennextjs-cloudflare deploy --keep-vars"
   },
