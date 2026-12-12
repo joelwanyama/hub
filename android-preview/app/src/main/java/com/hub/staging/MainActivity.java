@@ -30,6 +30,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewFeature;
@@ -42,6 +43,9 @@ import java.util.Collections;
 public final class MainActivity extends Activity {
   private static final String HOME = "https://hub-cloudflare.hub-2d4.workers.dev/";
   private WebView web;
+  private static java.lang.ref.WeakReference<MainActivity> activeActivity=new java.lang.ref.WeakReference<>(null);
+  static void deliverMediaCommand(String action){MainActivity a=activeActivity.get();if(a!=null)a.runOnUiThread(()->a.dispatchMediaCommand(action));}
+  void dispatchMediaCommand(String action){if(web!=null&&("play".equals(action)||"pause".equals(action)))web.evaluateJavascript("window.dispatchEvent(new CustomEvent('hub:media-command',{detail:'"+action+"'}))",null);}
   private HubUpdater updater;
   private HubAdblock adblock;
   private volatile String topPage;
@@ -52,8 +56,11 @@ public final class MainActivity extends Activity {
   private Uri pendingOAuthReturn;
   private String pendingNotificationPath;
   private FrameLayout root;
+  private SwipeRefreshLayout refreshLayout;
+  private boolean playerOpen;
   private int orientationBeforeFullScreen = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
   private View fullScreenView;
+  private FullscreenControls fullScreenControls;
   private WebChromeClient.CustomViewCallback fullScreenCallback;
   private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -61,6 +68,7 @@ public final class MainActivity extends Activity {
     super.onCreate(state);
     pendingOAuthReturn=getIntent()!=null?getIntent().getData():null;
     pendingNotificationPath=notificationPath(getIntent());
+    activeActivity=new java.lang.ref.WeakReference<>(this);
     updater=new HubUpdater(this);
     adblock=new HubAdblock(this);adblock.start();
     getWindow().setStatusBarColor(Color.rgb(5,5,9));
@@ -86,6 +94,9 @@ public final class MainActivity extends Activity {
     settings.setUserAgentString(settings.getUserAgentString()+" HubAndroid/2");
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
+    // Honour the site viewport and fit oversized content back to the device width.
+    settings.setUseWideViewPort(true);
+    settings.setLoadWithOverviewMode(true);
     settings.setMediaPlaybackRequiresUserGesture(false);
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
@@ -99,7 +110,12 @@ public final class MainActivity extends Activity {
     installPushBridge(web);
     web.setWebViewClient(new HubClient());
     web.setWebChromeClient(new HubChrome());
-    root.addView(web, 0, new FrameLayout.LayoutParams(-1,-1));
+    refreshLayout=new SwipeRefreshLayout(this);
+    refreshLayout.setColorSchemeColors(Color.rgb(229,9,40));
+    refreshLayout.setOnChildScrollUpCallback((parent,child)->playerOpen||fullScreenView!=null||web==null||web.canScrollVertically(-1));
+    refreshLayout.setOnRefreshListener(()->{if(playerOpen||fullScreenView!=null||web==null){refreshLayout.setRefreshing(false);return;}web.reload();});
+    refreshLayout.addView(web,new SwipeRefreshLayout.LayoutParams(-1,-1));
+    root.addView(refreshLayout, 0, new FrameLayout.LayoutParams(-1,-1));
     if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
     finishOAuthReturn();
     openNotificationPath();
@@ -116,7 +132,9 @@ public final class MainActivity extends Activity {
     WebViewCompat.addWebMessageListener(view,"HubNative",Collections.singleton("https://hub-cloudflare.hub-2d4.workers.dev"),(v,message,origin,main,reply)->{
       if(!main||!"https".equals(origin.getScheme())||!"hub-cloudflare.hub-2d4.workers.dev".equals(origin.getHost()))return;
       try{String raw=message.getData();if(raw==null||raw.length()>16000)return;JSONObject j=new JSONObject(raw);String id=j.optString("id"),op=j.optString("op");if(!id.matches("[a-zA-Z0-9_-]{1,64}"))return;
-        if("enable".equals(op)){
+        if("media".equals(op)){String state=j.optString("state"),title=j.optString("title"),artist=j.optString("artist");runOnUiThread(()->HubMediaService.update(this,state,title,artist));pushReply(reply,id,null,null);
+        }else if("player".equals(op)){playerOpen=j.optBoolean("active",false);pushReply(reply,id,null,null);
+        }else if("enable".equals(op)){
           if(!pushPermission()){if(pendingPush!=null){pushReply(reply,id,null,"Permission request already open.");return;}pendingPush=reply;pendingPushId=id;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},PUSH_PERMISSION);}
           else activatePush(reply,id);
         }else if("token".equals(op)){
@@ -187,11 +205,14 @@ public final class MainActivity extends Activity {
       if(request.isForMainFrame() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && ("/api/youtube/auth".equals(uri.getPath())||"/api/google/auth".equals(uri.getPath()))){startAuthorization(uri,"/api/google/auth".equals(uri.getPath()));return true;}
       if(request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && "/android/licenses".equals(uri.getPath()) && uri.getQuery()==null && uri.getFragment()==null){web.loadUrl("https://appassets.androidplatform.net/assets/licenses/index.html");return true;}
       if(request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme()) && "hub-cloudflare.hub-2d4.workers.dev".equals(uri.getHost()) && "/android/settings".equals(uri.getPath()) && uri.getQuery()==null && uri.getFragment()==null){showProtectionSettings();return true;}
+      if(request.isForMainFrame() && "https".equalsIgnoreCase(uri.getScheme()) && !"hub-cloudflare.hub-2d4.workers.dev".equalsIgnoreCase(uri.getHost()) && !"appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())) return true;
       return handleUri(uri);
     }
+    @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);if(refreshLayout!=null)refreshLayout.setRefreshing(false);}
     @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){topPage=url;super.onPageStarted(view,url,favicon);}
     @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){WebResourceResponse asset=assetLoader.shouldInterceptRequest(request.getUrl());if(asset!=null)return asset;WebResourceResponse blocked=adblock.filter(request,topPage);return blocked!=null?blocked:super.shouldInterceptRequest(view,request);}
     @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+      if(request.isForMainFrame()&&refreshLayout!=null)refreshLayout.setRefreshing(false);
       if (request.isForMainFrame()) Toast.makeText(MainActivity.this, "Could not load this page. Check your connection and try again.", Toast.LENGTH_LONG).show();
     }
   }
@@ -203,7 +224,10 @@ public final class MainActivity extends Activity {
       popup.setWebViewClient(new WebViewClient() {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
           Uri uri=request.getUrl();
-          if (!handleUri(uri)) web.loadUrl(uri.toString());
+          // Never replace the playing page with a popup destination.
+          if(request.hasGesture() && uri!=null && "https".equals(uri.getScheme()) && ("www.youtube.com".equals(uri.getHost()) || "youtube.com".equals(uri.getHost()))) {
+            try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}
+          }
           v.post(v::destroy);
           return true;
         }
@@ -218,13 +242,14 @@ public final class MainActivity extends Activity {
       orientationBeforeFullScreen=getRequestedOrientation();
       fullScreenView=view; fullScreenCallback=callback; web.setVisibility(View.GONE);
       setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-      root.addView(view,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+      fullScreenControls=new FullscreenControls(MainActivity.this,view);
+      root.addView(fullScreenControls,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
     }
     @Override public void onHideCustomView() { closeFullScreen(); }
   }
   private void closeFullScreen() {
     if(fullScreenView==null)return;
-    root.removeView(fullScreenView); fullScreenView=null; web.setVisibility(View.VISIBLE);
+    if(fullScreenControls!=null){fullScreenControls.restore();fullScreenControls.removeView(fullScreenView);root.removeView(fullScreenControls);fullScreenControls=null;} fullScreenView=null; web.setVisibility(View.VISIBLE);
     setRequestedOrientation(orientationBeforeFullScreen);
     if(fullScreenCallback!=null){ WebChromeClient.CustomViewCallback cb=fullScreenCallback;fullScreenCallback=null;cb.onCustomViewHidden(); }
   }
@@ -234,5 +259,5 @@ public final class MainActivity extends Activity {
     super.onBackPressed();
   }
   @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(web!=null)web.saveState(state);}
-  @Override protected void onDestroy(){if(updater!=null)updater.close();handler.removeCallbacksAndMessages(null);closeFullScreen();if(web!=null){root.removeView(web);web.destroy();web=null;}super.onDestroy();}
+  @Override protected void onDestroy(){if(activeActivity.get()==this)activeActivity.clear();stopService(new Intent(this,HubMediaService.class));if(updater!=null)updater.close();handler.removeCallbacksAndMessages(null);closeFullScreen();if(web!=null){if(refreshLayout!=null)refreshLayout.removeView(web);web.destroy();web=null;}super.onDestroy();}
 }

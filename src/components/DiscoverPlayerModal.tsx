@@ -28,7 +28,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const youtubeFrameRef=useRef<HTMLIFrameElement>(null);
   const [pendingNext,setPendingNext]=useState(false);
   const isYoutubePlayer=!!item&&/^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
-  const yt=useYouTubePlayer(youtubeFrameRef,!!item&&expanded&&isYoutubePlayer,()=>{if(item?.kind==='video'&&activeProfile.autoplayNext&&hasNextYouTube)setPendingNext(true)});
+  const yt=useYouTubePlayer(youtubeFrameRef,!!item&&isYoutubePlayer,()=>{if(item?.kind==='video'&&activeProfile.autoplayNext&&hasNextYouTube)setPendingNext(true)},item?.title||'YouTube',item?.creator||'');
   useEffect(()=>{if(!pendingNext)return;if(!activeProfile.autoplayNext||!hasNextYouTube||!expanded){setPendingNext(false);return}const maybeNext=()=>{const frame=youtubeFrameRef.current,clip=frame?.closest('.overflow-y-auto');if(!frame||document.visibilityState!=='visible')return;const r=frame.getBoundingClientRect(),c=clip?.getBoundingClientRect();const width=Math.max(0,Math.min(r.right,window.innerWidth,c?.right??Infinity)-Math.max(r.left,0,c?.left??0));const height=Math.max(0,Math.min(r.bottom,window.innerHeight,c?.bottom??Infinity)-Math.max(r.top,0,c?.top??0));if(r.width>0&&r.height>0&&width*height>r.width*r.height/2){setPendingNext(false);playNextYouTube()}};maybeNext();window.addEventListener('scroll',maybeNext,true);window.addEventListener('resize',maybeNext);document.addEventListener('visibilitychange',maybeNext);return()=>{window.removeEventListener('scroll',maybeNext,true);window.removeEventListener('resize',maybeNext);document.removeEventListener('visibilitychange',maybeNext)}},[pendingNext,activeProfile.autoplayNext,hasNextYouTube,expanded,playNextYouTube]);
   const [fullScreenError, setFullScreenError] = useState("");
   const [lyricsOpen,setLyricsOpen]=useState(false);
@@ -103,18 +103,19 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
 
   return (
     <div
-      role="dialog" aria-modal="true" aria-label={`Player: ${item.title}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 md:p-6"
-      style={{ display: expanded ? undefined : "none" }}
-      aria-hidden={!expanded}
-      onClick={onClose}
+      role="dialog" aria-modal={expanded ? "true" : undefined} aria-label={`Player: ${item.title}`}
+      data-compact={isYouTube&&!expanded ? "true" : undefined}
+      className={expanded ? "fixed inset-0 z-50 flex items-center justify-center bg-black/95 md:p-6" : "fixed bottom-32 right-2 z-30"}
+      style={{ display: expanded || isYouTube ? undefined : "none" }}
+      aria-hidden={!expanded&&!isYouTube}
+      onClick={expanded ? onClose : undefined}
     >
       <div
         className="relative h-[100dvh] md:h-auto md:max-h-[94dvh] w-full max-w-6xl overflow-y-auto bg-zinc-950 md:rounded-xl md:border md:border-white/15 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className={`relative overflow-hidden border-b border-white/10 ${isCinema ? "bg-zinc-950" : isLiveTv ? "bg-zinc-900" : "bg-[#111019]"}`}>
+        <div data-player-header className={`relative overflow-hidden border-b border-white/10 ${isCinema ? "bg-zinc-950" : isLiveTv ? "bg-zinc-900" : "bg-[#111019]"}`}>
           {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${isCinema ? "object-center opacity-65" : "opacity-35"}`} />}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black via-black/70 to-black/30" /><div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-black/10 to-black/30" />
           <div className={`relative flex items-end justify-between gap-3 px-4 py-5 md:px-7 md:py-7 ${isCinema ? "min-h-44 md:min-h-60" : "min-h-28 md:min-h-36"}`}>
@@ -154,7 +155,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         </div>
 
         {/* Body */}
-        <div>
+        <div data-player-body>
           <>
             {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} onReturn={onClose} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
@@ -169,8 +170,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
                   {animeSources.trailer && <a href={animeSources.trailer} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm underline">Watch trailer on YouTube ↗</a>}
                 </>}</details>
               </div>
-            ) : <div ref={frameRef} className={`aspect-video w-full bg-black ${isYouTube?"min-h-[200px]":""}`}>
-              {(!isYouTube || expanded) && <iframe
+            ) : <div data-player-frame ref={frameRef} className={`aspect-video w-full bg-black ${isYouTube?"min-h-[200px]":""}`}>
+              {<iframe
                 ref={isYouTube?youtubeFrameRef:undefined}
                 key={`${item.id}-${season}-${episode}-${playerAttempt}`}
                 src={isYouTube ? (()=>{try{const u=new URL(activeEmbedUrl);u.searchParams.set('enablejsapi','1');u.searchParams.set('autoplay','1');if(typeof window!=='undefined')u.searchParams.set('origin',window.location.origin);return u.href}catch{return activeEmbedUrl}})() : activeEmbedUrl}

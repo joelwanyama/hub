@@ -108,3 +108,8 @@ video::cue {
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep a visible YouTube player alive when the larger player is minimised. */
+[data-compact="true"] > div { width: 200px; height: 200px; min-height: 200px; overflow: hidden; }
+[data-compact="true"] [data-player-header], [data-compact="true"] [data-player-body] > :not([data-player-frame]), [data-compact="true"] section[aria-label="Lyrics"] { display: none; }
+[data-compact="true"] [data-player-frame] { width: 200px; height: 200px; min-height: 200px; aspect-ratio: auto; }

@@ -16,6 +16,7 @@ import { PwaProvider } from "./PwaProvider";
 import { ContentNotifications } from "./ContentNotifications";
 import { SportsNotifications } from "./SportsNotifications";
 import { PushPreferenceSync } from "./PushPreferenceSync";
+import { NativePushPrompt } from "./NativePushPrompt";
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -57,6 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <ContentNotifications />
         <SportsNotifications />
         <PushPreferenceSync />
+        <NativePushPrompt />
         <MiniPlayerBar />
         <MusicOnboarding />
       </GlobalPlayerProvider>

@@ -13,7 +13,7 @@ function WatchInner() {
 
   const frame=useRef<HTMLIFrameElement>(null);
   const [origin,setOrigin]=useState('');useEffect(()=>setOrigin(window.location.origin),[]);
-  const yt=useYouTubePlayer(frame,!!(v||list)&&!!origin,()=>{});
+  const yt=useYouTubePlayer(frame,!!(v||list)&&!!origin,()=>{},title,'YouTube');
   const embedUrl = list
     ? `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(list)}&autoplay=1&enablejsapi=1&origin=${encodeURIComponent(origin)}`
     : v

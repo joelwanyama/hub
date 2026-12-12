@@ -26,6 +26,7 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
   const [currentItem, setCurrentItem] = useState<DiscoverItem | null>(null);
   const [queue, setQueue] = useState<DiscoverItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
+  useEffect(()=>{const native=(window as Window & {HubNative?:{postMessage:(s:string)=>void}}).HubNative;try{native?.postMessage(JSON.stringify({id:crypto.randomUUID(),op:'player',active:!!currentItem}))}catch{}},[currentItem]);
   const expandedRef=useRef(false);
   const openRef=useRef(false);
   const markOpen=useCallback(()=>{

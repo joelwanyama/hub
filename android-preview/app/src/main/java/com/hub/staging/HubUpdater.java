@@ -12,6 +12,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.widget.Toast;
+import android.widget.ProgressBar;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
@@ -56,11 +59,14 @@ final class HubUpdater {
     if(!activity.getPackageManager().canRequestPackageInstalls()){
       new AlertDialog.Builder(activity).setTitle("Allow updates").setMessage("Android needs your permission for Hub to install its own updates. Return to Hub after allowing it.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,w)->{try{activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.getPackageName())));}catch(RuntimeException e){Toast.makeText(activity,"Open Android settings to allow Hub to install updates.",Toast.LENGTH_LONG).show();}}).show();shown=false;return;
     }
-    AlertDialog progress=new AlertDialog.Builder(activity).setTitle("Updating Hub").setMessage("Downloading update…").setCancelable(false).create();progress.show();
+    LinearLayout box=new LinearLayout(activity);box.setOrientation(LinearLayout.VERTICAL);int pad=(int)(24*activity.getResources().getDisplayMetrics().density);box.setPadding(pad,pad,pad,pad);
+    TextView label=new TextView(activity);label.setText("Downloading update…");box.addView(label);
+    ProgressBar bar=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(100);bar.setIndeterminate(true);box.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+    AlertDialog progress=new AlertDialog.Builder(activity).setTitle("Updating Hub").setView(box).setCancelable(false).create();progress.show();
     executor.execute(()->{File apk=new File(activity.getCacheDir(),"hub-update.apk");int sessionId=-1;PackageInstaller installer=activity.getPackageManager().getPackageInstaller();
       try{
-        MessageDigest sha=MessageDigest.getInstance("SHA-256");HttpURLConnection c=connect("Hub.apk");long total=0;
-        try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(apk)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>MAX_APK||Thread.currentThread().isInterrupted())throw new Exception("Download stopped");sha.update(b,0,n);out.write(b,0,n);}out.getFD().sync();}finally{c.disconnect();}
+        MessageDigest sha=MessageDigest.getInstance("SHA-256");HttpURLConnection c=connect("Hub.apk");long total=0;long expected=c.getContentLengthLong();final long[] lastUpdate={0};
+        try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(apk)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>MAX_APK||Thread.currentThread().isInterrupted())throw new Exception("Download stopped");sha.update(b,0,n);out.write(b,0,n);if(expected>0&&System.currentTimeMillis()-lastUpdate[0]>150){lastUpdate[0]=System.currentTimeMillis();int pct=(int)Math.min(100,total*100/expected);ui(()->{bar.setIndeterminate(false);bar.setProgress(pct);label.setText("Downloading update… "+pct+"%");});}}out.getFD().sync();}finally{c.disconnect();}
         StringBuilder hex=new StringBuilder();for(byte b:sha.digest())hex.append(String.format(java.util.Locale.US,"%02x",b&255));
         if(total==0||!MessageDigest.isEqual(hex.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII),digest.getBytes(java.nio.charset.StandardCharsets.US_ASCII)))throw new Exception("Checksum mismatch");
         PackageManager pm=activity.getPackageManager();int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;

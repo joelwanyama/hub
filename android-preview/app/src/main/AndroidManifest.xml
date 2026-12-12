@@ -2,10 +2,14 @@
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
  <application android:label="Hub" android:icon="@drawable/hub_icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/HubTheme">
   <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
   <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="hub_alerts"/>
+  <service android:name=".HubMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
   <service android:name=".HubMessagingService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
+  <receiver android:name=".HubMediaReceiver" android:exported="false"/>
   <receiver android:name=".UpdateReceiver" android:exported="false"/>
   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="hub-preview" android:host="youtube-callback"/><data android:scheme="hub-preview" android:host="google-callback"/></intent-filter><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  </application>
