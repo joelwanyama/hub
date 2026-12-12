@@ -10,6 +10,7 @@ import { LiveTvPlayer } from "./LiveTvPlayer";
 import { useHub } from "@/lib/store";
 import { readEpisodeSelection,writeEpisodeSelection } from "@/lib/episodeSelection";
 import { OpenFilmPlayer } from "./OpenFilmPlayer";
+import { LyricsPanel } from "./LyricsPanel";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -22,9 +23,9 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const { activeProfile } = useHub();
   const frameRef = useRef<HTMLDivElement>(null);
   const [fullScreenError, setFullScreenError] = useState("");
-  const [mode, setMode] = useState<"video" | "lyrics">("video");
-  const [lyrics, setLyrics] = useState<string | null>(null);
-  const [loadingLyrics, setLoadingLyrics] = useState(false);
+  const [lyricsOpen,setLyricsOpen]=useState(false);
+  const [lyricsStarted,setLyricsStarted]=useState(false);
+  const youtubeFrameRef=useRef<HTMLIFrameElement>(null);
   const [season, setSeason] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).season : 1);
   const [episode, setEpisode] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).episode : 1);
   const [playerAttempt, setPlayerAttempt] = useState(0);
@@ -39,8 +40,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
 
   useEffect(() => {
     if (!item) return;
-    setMode("video");
-    setLyrics(null);
+    setLyricsOpen(false);
+    setLyricsStarted(false);
 
     const selection = (item.id.startsWith("tmdb-tv-") || item.id.startsWith("tmdb-anime-")) ? readEpisodeSelection(activeProfile.id,item.id) : {season:1,episode:1};
     setSeason(selection.season); setEpisode(selection.episode); setPlayerAttempt(0);
@@ -54,37 +55,6 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [item, onMinimize, expanded]);
-
-  useEffect(() => {
-    if (!item || mode !== "lyrics" || lyrics !== null) return;
-    let cancelled = false;
-    setLoadingLyrics(true);
-    fetch(
-      `/api/lyrics?title=${encodeURIComponent(item.title)}&artist=${encodeURIComponent(
-        item.creator
-      )}`
-    )
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled) return;
-        const text =
-          data.plainLyrics ||
-          (typeof data.syncedLyrics === "string"
-            ? data.syncedLyrics.replace(/\[\d{2}:\d{2}\.\d{2,3}\]/g, "").trim()
-            : null) ||
-          "No synced lyrics found for this track/mix.";
-        setLyrics(text);
-      })
-      .catch(() => {
-        if (!cancelled) setLyrics("Lyrics unavailable right now.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingLyrics(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [item, mode, lyrics]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -158,10 +128,10 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             <SaveButton item={item} variant="pill" />
             {hasLyrics && <button
               type="button"
-              onClick={() => setMode(mode === "video" ? "lyrics" : "video")}
+              onClick={() => {setLyricsStarted(true);setLyricsOpen(v=>!v)}}
               className="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15"
             >
-              {mode === "video" ? "Lyrics & Info" : "Back to Player"}
+              {lyricsOpen ? "Hide lyrics" : "Lyrics"}
             </button>}
             <button
               type="button"
@@ -177,7 +147,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         </div>
 
         {/* Body */}
-        <div style={{display:mode === "video" ? undefined : "none"}}>
+        <div>
           <>
             {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live channels control their broadcasts and may include ads." : isYouTube ? "YouTube controls playback and may show ads; Hub cannot remove them." : "Third-party playback may include ads or redirects. Hub does not control them."}</p>}
             {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} onReturn={onClose} /> : isAnilist ? (
@@ -195,8 +165,9 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
               </div>
             ) : <div ref={frameRef} className="aspect-video w-full bg-black">
               {(!isYouTube || expanded) && <iframe
+                ref={isYouTube?youtubeFrameRef:undefined}
                 key={`${item.id}-${season}-${episode}-${playerAttempt}`}
-                src={activeEmbedUrl}
+                src={isYouTube ? (()=>{try{const u=new URL(activeEmbedUrl);u.searchParams.set('enablejsapi','1');if(typeof window!=='undefined')u.searchParams.set('origin',window.location.origin);return u.href}catch{return activeEmbedUrl}})() : activeEmbedUrl}
                 title={item.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -209,29 +180,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             {!isAnilist && !isLiveTv && !isOpenFilm && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><button type="button" onClick={enterFullScreen} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Full screen</button>{fullScreenError && <span role="status">{fullScreenError}</span>}{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
-        {mode === "lyrics" && (
-          <div className="grid gap-6 p-6 md:grid-cols-[220px_1fr] max-h-[70vh] overflow-y-auto">
-            <div className="space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.thumbnailUrl}
-                alt={item.title}
-                className="aspect-video w-full rounded-lg object-cover border border-white/10"
-              />
-              <a
-                href={item.watchUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="block w-full rounded-md bg-white/10 py-2 text-center text-xs font-semibold text-white transition hover:bg-white/20"
-              >
-                Open on YouTube ↗
-              </a>
-            </div>
-            <div className="whitespace-pre-line text-sm leading-relaxed text-zinc-200">
-              {loadingLyrics ? "Fetching lyrics..." : lyrics}
-            </div>
-          </div>
-        )}
+        {lyricsStarted&&isYouTube&&<LyricsPanel iframeRef={youtubeFrameRef} expanded={expanded} shown={lyricsOpen} track={item.title} artist={item.creator}/>}
+        {lyricsStarted&&!isYouTube&&lyricsOpen&&<p role="status" className="p-4 text-sm text-zinc-400">Lyrics timing is not available for this player.</p>}
       </div>
     </div>
   );
