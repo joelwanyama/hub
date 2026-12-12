@@ -336,7 +336,6 @@ export function TopNavBar() {
                   <Link href="/history" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">Recently opened</Link>
                   <Link href="/my-list" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">My List</Link>
                   <Link href="/settings" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">Settings · Data saver</Link>
-                  <Link href="/install" onClick={()=>setProfileOpen(false)} className="block px-2.5 py-2 rounded text-sm text-zinc-300 hover:bg-zinc-800">Install Hub</Link>
                 </div>
               </div>
             )}
