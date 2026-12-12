@@ -17,6 +17,7 @@ import { ContentNotifications } from "./ContentNotifications";
 import { SportsNotifications } from "./SportsNotifications";
 import { PushPreferenceSync } from "./PushPreferenceSync";
 import { NativePushPrompt } from "./NativePushPrompt";
+import { LegacyAndroidUpdate } from "./LegacyAndroidUpdate";
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -59,6 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SportsNotifications />
         <PushPreferenceSync />
         <NativePushPrompt />
+        <LegacyAndroidUpdate />
         <MiniPlayerBar />
         <MusicOnboarding />
       </GlobalPlayerProvider>
