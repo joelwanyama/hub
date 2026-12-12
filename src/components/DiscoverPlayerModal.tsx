@@ -11,6 +11,8 @@ import { useHub } from "@/lib/store";
 import { readEpisodeSelection,writeEpisodeSelection } from "@/lib/episodeSelection";
 import { OpenFilmPlayer } from "./OpenFilmPlayer";
 import { LyricsPanel } from "./LyricsPanel";
+import { useYouTubePlayer } from "./useYouTubePlayer";
+import { useGlobalPlayer } from "./GlobalPlayerContext";
 
 interface DiscoverPlayerModalProps {
   item: DiscoverItem | null;
@@ -20,12 +22,17 @@ interface DiscoverPlayerModalProps {
 }
 
 export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: DiscoverPlayerModalProps) {
-  const { activeProfile } = useHub();
+  const { activeProfile,updateProfile } = useHub();
+  const {playNextYouTube,hasNextYouTube}=useGlobalPlayer();
   const frameRef = useRef<HTMLDivElement>(null);
+  const youtubeFrameRef=useRef<HTMLIFrameElement>(null);
+  const [pendingNext,setPendingNext]=useState(false);
+  const isYoutubePlayer=!!item&&/^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
+  const yt=useYouTubePlayer(youtubeFrameRef,!!item&&expanded&&isYoutubePlayer,()=>{if(item?.kind==='video'&&activeProfile.autoplayNext&&hasNextYouTube)setPendingNext(true)});
+  useEffect(()=>{if(!pendingNext)return;if(!activeProfile.autoplayNext||!hasNextYouTube||!expanded){setPendingNext(false);return}const maybeNext=()=>{const frame=youtubeFrameRef.current,clip=frame?.closest('.overflow-y-auto');if(!frame||document.visibilityState!=='visible')return;const r=frame.getBoundingClientRect(),c=clip?.getBoundingClientRect();const width=Math.max(0,Math.min(r.right,window.innerWidth,c?.right??Infinity)-Math.max(r.left,0,c?.left??0));const height=Math.max(0,Math.min(r.bottom,window.innerHeight,c?.bottom??Infinity)-Math.max(r.top,0,c?.top??0));if(r.width>0&&r.height>0&&width*height>r.width*r.height/2){setPendingNext(false);playNextYouTube()}};maybeNext();window.addEventListener('scroll',maybeNext,true);window.addEventListener('resize',maybeNext);document.addEventListener('visibilitychange',maybeNext);return()=>{window.removeEventListener('scroll',maybeNext,true);window.removeEventListener('resize',maybeNext);document.removeEventListener('visibilitychange',maybeNext)}},[pendingNext,activeProfile.autoplayNext,hasNextYouTube,expanded,playNextYouTube]);
   const [fullScreenError, setFullScreenError] = useState("");
   const [lyricsOpen,setLyricsOpen]=useState(false);
   const [lyricsStarted,setLyricsStarted]=useState(false);
-  const youtubeFrameRef=useRef<HTMLIFrameElement>(null);
   const [season, setSeason] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).season : 1);
   const [episode, setEpisode] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).episode : 1);
   const [playerAttempt, setPlayerAttempt] = useState(0);
@@ -149,7 +156,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
         {/* Body */}
         <div>
           <>
-            {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live channels control their broadcasts and may include ads." : isYouTube ? "YouTube controls playback and may show ads; Hub cannot remove them." : "Third-party playback may include ads or redirects. Hub does not control them."}</p>}
+            {(isLiveTv || isYouTube || isTmdbTv || item.id.startsWith("tmdb-movie-")) && <p className="border-b border-white/10 bg-zinc-900/90 px-4 py-2 text-xs text-zinc-300" role="note">{isLiveTv ? "Live broadcasts may include ads." : isYouTube ? "YouTube playback may include ads." : "This player may include ads or redirects."}</p>}
             {isOpenFilm ? <OpenFilmPlayer url={item.embedUrl} title={item.title} artwork={item.thumbnailUrl}/> : isLiveTv ? <LiveTvPlayer url={item.embedUrl} title={item.title} onReturn={onClose} /> : isAnilist ? (
               <div className="max-h-[65vh] overflow-y-auto p-5">
                 <AnimeFallbackPlayer title={item.title} />
@@ -163,7 +170,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
                   {animeSources.trailer && <a href={animeSources.trailer} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm underline">Watch trailer on YouTube ↗</a>}
                 </>}</details>
               </div>
-            ) : <div ref={frameRef} className="aspect-video w-full bg-black">
+            ) : <div ref={frameRef} className={`aspect-video w-full bg-black ${isYouTube?"min-h-[200px]":""}`}>
               {(!isYouTube || expanded) && <iframe
                 ref={isYouTube?youtubeFrameRef:undefined}
                 key={`${item.id}-${season}-${episode}-${playerAttempt}`}
@@ -177,10 +184,11 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             </div>}
 
             {isTmdbTv && <SeriesEpisodes id={tmdbTvId} season={season} episode={episode} onSeason={n=>rememberEpisode(n,1)} onEpisode={n=>rememberEpisode(season,n)}/>}
+            {isYouTube&&<div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs"><button type="button" onClick={()=>yt.seek(-10)} disabled={yt.status!=='ready'} className="rounded bg-zinc-800 px-3 py-2 disabled:opacity-40" aria-label="Back 10 seconds">↶ 10s</button><button type="button" onClick={()=>yt.seek(10)} disabled={yt.status!=='ready'} className="rounded bg-zinc-800 px-3 py-2 disabled:opacity-40" aria-label="Forward 10 seconds">10s ↷</button>{item.kind==='video'&&<><button type="button" role="switch" aria-label="Autoplay next" aria-checked={activeProfile.autoplayNext} onClick={()=>updateProfile(activeProfile.id,{autoplayNext:!activeProfile.autoplayNext})} className="rounded bg-zinc-800 px-3 py-2">Autoplay {activeProfile.autoplayNext?'on':'off'}</button>{hasNextYouTube&&<button type="button" onClick={playNextYouTube} className="rounded bg-zinc-800 px-3 py-2">Next ⏭</button>}</>}{pendingNext&&<span role="status">Scroll to the player to continue.</span>}{yt.blocked&&<span role="status">Tap play to continue.</span>}</div>}
             {!isAnilist && !isLiveTv && !isOpenFilm && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><button type="button" onClick={enterFullScreen} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Full screen</button>{fullScreenError && <span role="status">{fullScreenError}</span>}{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
-        {lyricsStarted&&isYouTube&&<LyricsPanel iframeRef={youtubeFrameRef} expanded={expanded} shown={lyricsOpen} track={item.title} artist={item.creator}/>}
+        {lyricsStarted&&isYouTube&&<LyricsPanel shown={lyricsOpen} track={item.title} artist={item.creator} clock={yt.clock} state={yt.status}/>}
         {lyricsStarted&&!isYouTube&&lyricsOpen&&<p role="status" className="p-4 text-sm text-zinc-400">Lyrics timing is not available for this player.</p>}
       </div>
     </div>

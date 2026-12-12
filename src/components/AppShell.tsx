@@ -32,9 +32,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           {activeProfile.isKids ? <header className="fixed z-40 top-0 inset-x-0 bg-[#0b0b0f]/95 border-b border-white/10 px-4 h-16 flex items-center justify-between"><Link href="/" className="text-xl font-black text-red-500">HUB <span className="text-amber-300 text-sm">KIDS</span></Link><Link href="/profiles" className="text-sm text-zinc-300">Switch profile</Link></header> : <TopNavBar />}
         </Suspense>
       )}
-      <main className={`flex-1 ${!hideChrome && !activeProfile.isKids ? "pb-20 md:pb-0" : ""}`}>{!restricted && !activeProfile.isKids && <SectionNav/>}{restricted ? <div className="min-h-screen pt-28 px-6"><h1 className="text-2xl font-bold">Explore Hub Kids</h1><p className="mt-3 text-zinc-400">This section is not included in the Kids collection.</p><Link href="/" className="mt-6 inline-block underline">Back to Kids home</Link></div> : children}</main>
+      <main className="flex-1">{!restricted && !activeProfile.isKids && <SectionNav/>}{restricted ? <div className="min-h-screen pt-28 px-6"><h1 className="text-2xl font-bold">Explore Hub Kids</h1><p className="mt-3 text-zinc-400">This section is not included in the Kids collection.</p><Link href="/" className="mt-6 inline-block underline">Back to Kids home</Link></div> : children}</main>
       {!hideChrome && (
-        <footer className="mx-auto w-full max-w-[1600px] px-4 md:px-10 py-12 mt-12 border-t border-[#2a2b36]/60 text-xs text-[#a6a9b8] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <footer className="mx-auto w-full max-w-[1600px] px-4 md:px-10 py-6 mb-14 md:mb-0 border-t border-[#2a2b36]/60 text-xs text-[#a6a9b8] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="font-semibold text-[#f4f4f7]">Hub</p>
           </div>

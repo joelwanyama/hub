@@ -12,6 +12,8 @@ interface GlobalPlayerContextValue {
   isExpanded: boolean;
   playItem: (item: DiscoverItem, queueList?: DiscoverItem[]) => void;
   playNext: () => void;
+  playNextYouTube: () => void;
+  hasNextYouTube: boolean;
   setExpanded: (expanded: boolean) => void;
   closePlayer: () => void;
 }
@@ -53,6 +55,9 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
     if (next) { recordHistory(activeProfile.id, next); setCurrentItem(next); }
   }, [currentItem, queue, activeProfile.id]);
 
+  const nextYouTube=currentItem?.kind==='video' ? queue.slice(queue.findIndex(q=>q.id===currentItem.id)+1).find(q=>q.kind==='video'&&/^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(q.embedUrl)) : undefined;
+  const playNextYouTube=useCallback(()=>{if(!nextYouTube)return;recordHistory(activeProfile.id,nextYouTube);setCurrentItem(nextYouTube);setPlayRequest(n=>n+1)},[nextYouTube,activeProfile.id]);
+
   useEffect(() => { if(openRef.current&&history.state?.hubPlayerOverlay)history.back(); openRef.current=false;expandedRef.current=false;setCurrentItem(null);setIsExpanded(false);setQueue([]); }, [activeProfile.id]);
 
   const closePlayer = useCallback(() => {
@@ -70,6 +75,8 @@ export function GlobalPlayerProvider({ children }: { children: React.ReactNode }
         isExpanded,
         playItem,
         playNext,
+        playNextYouTube,
+        hasNextYouTube:!!nextYouTube,
         setExpanded: (expanded:boolean) => expanded?markOpen():minimize(),
         closePlayer,
       }}
