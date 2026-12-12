@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
 import { HomeCategories } from "@/components/HomeCategories";
+import { HorizontalTabs } from "@/components/HorizontalTabs";
 import { useHub } from "@/lib/store";
 import {readTaste,writeTaste} from "@/lib/taste";
 import { historyFor } from "@/lib/history";
@@ -160,12 +161,7 @@ export default function HomePage() {
   const handleSaveTaste = (newTaste: UserTaste) => {
     setTaste(newTaste);
     setShowOnboarding(false);
-    try {
-      writeTaste(activeProfile.id,newTaste);
-    } catch {
-      // ignore
-    }
-    loadFeed(newTaste);
+    if (!writeTaste(activeProfile.id,newTaste)) loadFeed(newTaste);
   };
 
   const heroPool=rows.slice(0,3).flatMap(row=>row.items).filter(i=>!!i.thumbnailUrl);
@@ -237,8 +233,8 @@ export default function HomePage() {
 
       {/* Inline Non-Blocking Taste Chip Bar */}
       <div className="relative z-20 -mt-12 md:-mt-16 mx-auto max-w-[1600px] px-4 md:px-10 mb-6">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <span className="shrink-0 text-xs font-semibold text-zinc-400 mr-1">
+        <HorizontalTabs label="Vibe" role="group" className="vibe-tabs">
+          <span className="shrink-0 self-center text-xs font-semibold text-zinc-400 mr-1">
             Vibe:
           </span>
           {INLINE_GENRES.map((g) => {
@@ -271,7 +267,7 @@ export default function HomePage() {
           >
             + Customize
           </button>
-        </div>
+        </HorizontalTabs>
       </div>
 
       <div className="mx-auto max-w-[1600px] px-4 md:px-10 mb-4 text-xs text-zinc-400">
@@ -303,7 +299,7 @@ export default function HomePage() {
                   )}
                 </div>
                 <div className="mx-auto max-w-[1600px]">
-                  <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto px-4 md:px-10 py-2 scroll-smooth">
+                  <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto px-4 md:px-10 py-2">
                     {row.items.slice(0, 12).map((item) => (
                       <div
                         key={`${row.title}-${item.id}`}

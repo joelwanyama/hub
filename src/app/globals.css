@@ -113,3 +113,5 @@ video::cue {
 [data-compact="true"] > div { width: 200px; height: 200px; min-height: 200px; overflow: hidden; }
 [data-compact="true"] [data-player-header], [data-compact="true"] [data-player-body] > :not([data-player-frame]), [data-compact="true"] section[aria-label="Lyrics"] { display: none; }
 [data-compact="true"] [data-player-frame] { width: 200px; height: 200px; min-height: 200px; aspect-ratio: auto; }
+
+.vibe-tabs .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }

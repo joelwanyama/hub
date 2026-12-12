@@ -225,7 +225,7 @@ public final class MainActivity extends Activity {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
           Uri uri=request.getUrl();
           // Never replace the playing page with a popup destination.
-          if(request.hasGesture() && uri!=null && "https".equals(uri.getScheme()) && ("www.youtube.com".equals(uri.getHost()) || "youtube.com".equals(uri.getHost()))) {
+          if(uri!=null && PopupPolicy.allow(uri.toString())) {
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}
           }
           v.post(v::destroy);

@@ -33,6 +33,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const [fullScreenError, setFullScreenError] = useState("");
   const [lyricsOpen,setLyricsOpen]=useState(false);
   const [lyricsStarted,setLyricsStarted]=useState(false);
+  const [playlistTrack,setPlaylistTrack]=useState<{id:string;title:string;artist:string}|null>(null);
+  useEffect(()=>{if(!lyricsStarted||item?.kind!=='playlist'||!yt.videoId){setPlaylistTrack(null);return}const id=yt.videoId,controller=new AbortController();setPlaylistTrack(null);fetch(`/api/youtube/track?video=${encodeURIComponent(id)}`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!controller.signal.aborted&&d.id===id&&typeof d.title==='string'&&typeof d.artist==='string')setPlaylistTrack(d)}).catch(()=>{});return()=>controller.abort()},[lyricsStarted,item?.kind,yt.videoId]);
   const [season, setSeason] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).season : 1);
   const [episode, setEpisode] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).episode : 1);
   const [playerAttempt, setPlayerAttempt] = useState(0);
@@ -77,7 +79,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const isAnilist = item.id.startsWith("anilist-");
   const isLiveTv = item.id.startsWith("livetv-");
   const isOpenFilm = item.id === "open-film-big-buck-bunny";
-  const hasLyrics = item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv && (item.format === "music" || (item.format === "video" && /official (music )?video|music video/i.test(item.title)));
+  const hasLyrics = isYoutubePlayer && (item.kind === "playlist" || (item.kind === "video" && !item.id.startsWith("tmdb-") && !isAnilist && !isLiveTv));
   const tmdbTvId = isTmdbTv ? item.id.replace(/^tmdb-(?:tv|anime)-/, "") : "";
 
   const isCinema = isOpenFilm || isTmdbTv || item.id.startsWith("tmdb-movie-") || isAnilist;
@@ -188,7 +190,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
             {!isAnilist && !isLiveTv && !isOpenFilm && <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-zinc-400"><button type="button" onClick={enterFullScreen} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Full screen</button>{fullScreenError && <span role="status">{fullScreenError}</span>}{!isYouTube && <button type="button" onClick={()=>setPlayerAttempt(n=>n+1)} className="rounded bg-zinc-800 px-3 py-2 font-semibold text-white hover:bg-zinc-700">Reload player</button>}{isYouTube && youtubeLink && <a href={youtubeLink} target="_blank" rel="noopener noreferrer" className="underline text-zinc-300">Not playing? Open on YouTube ↗</a>}</div>}
           </>
         </div>
-        {lyricsStarted&&isYouTube&&<LyricsPanel key={`${activeProfile.id}:${item.id}`} trackKey={`${activeProfile.id}:${item.id}`} shown={lyricsOpen} track={item.title} artist={item.creator} clock={yt.clock} state={yt.status}/>}
+        {lyricsStarted&&isYouTube&&(item.kind!=='playlist'||playlistTrack)?<LyricsPanel key={`${activeProfile.id}:${playlistTrack?.id||item.id}`} trackKey={`${activeProfile.id}:${playlistTrack?.id||item.id}`} shown={lyricsOpen} track={playlistTrack?.title||item.title} artist={playlistTrack?.artist||item.creator} clock={yt.clock} state={yt.status}/>:lyricsStarted&&lyricsOpen&&item.kind==='playlist'?<p role="status" className="p-4 text-sm text-zinc-400">Waiting for the current track’s details…</p>:null}
         {lyricsStarted&&!isYouTube&&lyricsOpen&&<p role="status" className="p-4 text-sm text-zinc-400">Lyrics timing is not available for this player.</p>}
       </div>
     </div>

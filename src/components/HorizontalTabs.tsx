@@ -8,7 +8,7 @@ export function HorizontalTabs({children,label,role='navigation',className=''}:{
  const scroll=(dir:number)=>ref.current?.scrollBy({left:dir*Math.max(160,(ref.current?.clientWidth||200)*.7),behavior:'smooth'});
  return <div role={role} aria-label={label} className={`relative flex min-w-0 items-start ${className}`}>
  {left&&<button type="button" aria-label={`Scroll ${label} left`} onClick={()=>scroll(-1)} className="absolute left-0 top-0 z-10 h-10 w-10 rounded-full border border-white/20 bg-zinc-900/95 text-xl font-bold text-white shadow-lg">‹</button>}
- <div ref={ref} onScroll={update} className="flex min-w-0 flex-1 gap-2 overflow-x-auto no-scrollbar pb-3 scroll-smooth">{children}</div>
+ <div ref={ref} onScroll={update} className="flex min-w-0 flex-1 gap-2 overflow-x-auto no-scrollbar pb-3">{children}</div>
  {right&&<div className="absolute right-0 top-0 z-10 flex h-10 items-center bg-gradient-to-l from-[#0b0b0f] via-[#0b0b0f]/95 to-transparent pl-5"><button type="button" aria-label={`Scroll ${label} right`} onClick={()=>scroll(1)} className="h-9 w-9 rounded-full border border-white/30 bg-zinc-800 text-xl font-bold leading-none text-white shadow-lg">›</button></div>}
  </div>
 }

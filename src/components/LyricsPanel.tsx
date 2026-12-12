@@ -12,7 +12,7 @@ export function LyricsPanel({shown,trackKey,track,artist,clock,state}:{shown:boo
  const request=useRef<AbortController|null>(null), options=useRef<HTMLDetailsElement|null>(null);
  async function downloadLyrics(){
   request.current?.abort();const controller=new AbortController();request.current=controller;setSearching(true);setError('');setSaveNotice('');
-  try{const params=new URLSearchParams({title:queryTrack.trim(),artist:queryArtist.trim()});const response=await fetch(`/api/lyrics?${params}`,{signal:controller.signal,cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Lyrics unavailable.');if(controller.signal.aborted)return;const text=data.syncedLyrics||data.plainLyrics;if(!text)throw Error('No lyrics available for this match.');setResult(data);saveLyrics(text);if(options.current)options.current.open=false}
+  try{const params=new URLSearchParams({title:queryTrack.trim(),artist:queryArtist.trim()});const response=await fetch(`/api/lyrics?${params}`,{signal:controller.signal,cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Lyrics unavailable.');if(controller.signal.aborted)return;const text=data.syncedLyrics||data.plainLyrics;if(!text)throw Error('No lyrics available for this match.');setResult(data);saveLyrics(text);if(data.track&&data.artist)setSaveNotice(`Saved: ${data.track} · ${data.artist}`);if(options.current)options.current.open=false}
   catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'Lyrics unavailable.');if(options.current)options.current.open=true}}finally{if(!controller.signal.aborted)setSearching(false)}
  }
  useEffect(()=>()=>request.current?.abort(),[]);
