@@ -1,5 +1,6 @@
 import {buildPushPayload} from '@block65/webcrypto-web-push';
-interface Env { DB:D1Database; VAPID_PUBLIC:string; VAPID_PRIVATE:string }
+import {sendFcm} from './fcm.mjs';
+interface Env { DB:D1Database; VAPID_PUBLIC:string; VAPID_PRIVATE:string; FCM_PROJECT_ID?:string; FCM_CLIENT_EMAIL?:string; FCM_PRIVATE_KEY?:string }
 type Prefs={matches:string[];leagues:string[];titles:string[]};
 type Match={id:string;home:string;away:string;league:string;group:string;score:string|null};
 type Row={id:string;subscription:string;preferences:string;snapshot:string;test_due:number};
@@ -15,8 +16,8 @@ async function handle(request:Request,env:Env){
  if(request.headers.get('Origin')!==ORIGIN)return out({error:'Not allowed'},403);
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  const path=new URL(request.url).pathname;
- if(path==='/config'&&request.method==='GET')return out({publicKey:env.VAPID_PUBLIC});
- if(request.method!=='POST'||!['/subscribe','/unsubscribe','/test'].includes(path))return out({error:'Not found'},404);
+ if(path==='/config'&&request.method==='GET')return out({publicKey:env.VAPID_PUBLIC,android:!!(env.FCM_PROJECT_ID&&env.FCM_CLIENT_EMAIL&&env.FCM_PRIVATE_KEY)});
+ if(request.method!=='POST'||!['/subscribe','/subscribe-android','/unsubscribe','/test'].includes(path))return out({error:'Not found'},404);
  if(Number(request.headers.get('content-length')||0)>16000)return out({error:'Too large'},413);
  let d:any;try{const text=await request.text();if(text.length>16000)return out({error:'Too large'},413);d=JSON.parse(text)}catch{return out({error:'Invalid request'},400)}
  if(!validToken(d?.token))return out({error:'Invalid request'},400);const id=await hash(d.token);
@@ -28,10 +29,19 @@ async function handle(request:Request,env:Env){
  const bucket=Math.floor(Date.now()/3600000);const network=await hash(`${env.VAPID_PRIVATE}:${ip}`);
  const rate=await env.DB.prepare('INSERT INTO rate_limits(network,bucket,count) VALUES(?,?,1) ON CONFLICT(network,bucket) DO UPDATE SET count=count+1 RETURNING count').bind(network,bucket).first<{count:number}>();
  if((rate?.count||0)>120)return out({error:'Please try again later.'},429);
- const sub=d?.subscription,p=preferences(d?.preferences);if(!p||!sub||typeof sub.endpoint!=='string'||sub.endpoint.length>2000||!allowedEndpoint(sub.endpoint)||typeof sub.keys?.p256dh!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(sub.keys.p256dh)||typeof sub.keys?.auth!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(sub.keys.auth))return out({error:'Invalid subscription'},400);
+ const p=preferences(d?.preferences);let sub:any;
+ if(path==='/subscribe-android'){
+  if(!env.FCM_PROJECT_ID||!env.FCM_CLIENT_EMAIL||!env.FCM_PRIVATE_KEY)return out({error:'Android alerts unavailable'},503);
+  const registration=d?.registration;if(typeof registration!=='string'||registration.length<20||registration.length>2048||!/^[A-Za-z0-9_:\-.]+$/.test(registration))return out({error:'Invalid subscription'},400);
+  sub={type:'fcm',registration,endpoint:`fcm:${registration}`};
+ }else{
+  sub=d?.subscription;if(!sub||typeof sub.endpoint!=='string'||sub.endpoint.length>2000||!allowedEndpoint(sub.endpoint)||typeof sub.keys?.p256dh!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(sub.keys.p256dh)||typeof sub.keys?.auth!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(sub.keys.auth))return out({error:'Invalid subscription'},400);
+  sub={endpoint:sub.endpoint,keys:sub.keys,expirationTime:sub.expirationTime||null};
+ }
+ if(!p)return out({error:'Invalid subscription'},400);
  const existing=await env.DB.prepare('SELECT id FROM subscriptions WHERE endpoint=?').bind(sub.endpoint).first<{id:string}>();if(existing&&existing.id!==id)return out({error:'This device is already registered.'},409);
  const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM subscriptions').first<{count:number}>();if((count?.count||0)>=2000&&!existing)return out({error:'Registration limit reached.'},503);
- const pref=JSON.stringify(p);await env.DB.prepare(`INSERT INTO subscriptions(id,endpoint,subscription,preferences,snapshot,updated_at,last_test) VALUES(?,?,?,?, '{}',?,0) ON CONFLICT(id) DO UPDATE SET endpoint=excluded.endpoint,subscription=excluded.subscription,snapshot=CASE WHEN subscriptions.preferences=excluded.preferences THEN subscriptions.snapshot ELSE '{}' END,preferences=excluded.preferences,updated_at=excluded.updated_at`).bind(id,sub.endpoint,JSON.stringify({endpoint:sub.endpoint,keys:sub.keys,expirationTime:sub.expirationTime||null}),pref,Date.now()).run();return out({ok:true});
+ const pref=JSON.stringify(p);await env.DB.prepare(`INSERT INTO subscriptions(id,endpoint,subscription,preferences,snapshot,updated_at,last_test) VALUES(?,?,?,?, '{}',?,0) ON CONFLICT(id) DO UPDATE SET endpoint=excluded.endpoint,subscription=excluded.subscription,snapshot=CASE WHEN subscriptions.preferences=excluded.preferences THEN subscriptions.snapshot ELSE '{}' END,preferences=excluded.preferences,updated_at=excluded.updated_at`).bind(id,sub.endpoint,JSON.stringify(sub),pref,Date.now()).run();return out({ok:true});
 }
 async function scheduled(env:Env){
  const lock=await env.DB.prepare('UPDATE scheduler SET lock_until=? WHERE id=1 AND lock_until<?').bind(Date.now()+240000,Date.now()).run();if(!lock.meta.changes)return;
@@ -48,7 +58,10 @@ async function scheduled(env:Env){
   if(matches){for(const m of matches.filter(m=>prefs.matches.includes(m.id)||prefs.leagues.includes(m.league)).slice(0,200)){const prev=old.matches?.[m.id];if(!first&&m.group==='live'&&(!prev||prev.group==='upcoming'))messages.push({title:`${m.home} vs ${m.away}`,body:`Match is live${m.score?` · ${m.score}`:''}`,url:'/matches'});else if(!first&&prev&&m.group==='live'&&m.score&&prev.score&&m.score!==prev.score)messages.push({title:`${m.home} vs ${m.away}`,body:`Score update · ${m.score}`,url:'/matches'});next.matches[m.id]={group:m.group,score:m.score}}}else next.matches=old.matches||{};
   next.matches=Object.fromEntries(Object.entries(next.matches).slice(-500));
   if(prefs.titles.length){try{const r=await fetch(`${ORIGIN}/api/updates`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:prefs.titles}),signal:AbortSignal.timeout(15000)});if(r.ok){const d:any=await r.json();const today=new Date().toISOString().slice(0,10);for(const u of d.updates||[]){const signature=`${u.date}:${u.episode?.season||0}:${u.episode?.number||0}`;if(!first&&u.date===today&&old.titles?.[u.id]!==`sent:${signature}`){messages.push({title:u.title,body:u.episode?`Episode ${u.episode.number} is scheduled for today`:'Release date is today',url:'/my-list'});next.titles[u.id]=`sent:${signature}`}}}}catch{}}
-  if(messages.length){const sub=JSON.parse(row.subscription);if(!allowedEndpoint(sub.endpoint))continue;const m=messages.length===1?messages[0]:{title:'Hub updates',body:`${messages.length} updates for your followed content`,url:'/matches'};let res:Response;try{res=await push(env,sub,m)}catch{continue}if(res.status===404||res.status===410){await env.DB.prepare('DELETE FROM subscriptions WHERE id=?').bind(row.id).run();continue}if(!res.ok)continue;}
+  if(messages.length){const sub=JSON.parse(row.subscription);if(sub.type!=='fcm'&&!allowedEndpoint(sub.endpoint))continue;const m=messages.length===1?messages[0]:{title:'Hub updates',body:`${messages.length} updates for your followed content`,url:'/matches'};let res:Response;try{res=sub.type==='fcm'?await sendFcm(env,sub.registration,m):await push(env,sub,m)}catch{continue}let remove=false;
+   if(sub.type==='fcm'&&res.status===404){try{const error:any=await res.clone().json();remove=Array.isArray(error?.error?.details)&&error.error.details.some((x:any)=>x?.['@type']==='type.googleapis.com/google.firebase.fcm.v1.FcmError'&&x.errorCode==='UNREGISTERED')}catch{}}
+   else if(sub.type!=='fcm'&&(res.status===404||res.status===410))remove=true;
+   if(remove){await env.DB.prepare('DELETE FROM subscriptions WHERE id=?').bind(row.id).run();continue}if(!res.ok)continue;}
   await env.DB.prepare('UPDATE subscriptions SET snapshot=?,test_due=CASE WHEN test_due=? THEN 0 ELSE test_due END WHERE id=? AND preferences=?').bind(JSON.stringify(next),due?row.test_due:-1,row.id,row.preferences).run();
  }catch{}}
  await env.DB.prepare('UPDATE scheduler SET cursor=? WHERE id=1').bind(rows[rows.length-1].id).run();

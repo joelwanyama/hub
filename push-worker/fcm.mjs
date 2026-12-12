@@ -11,7 +11,7 @@ export async function sendFcm(env, registration, message, options={}) {
   if(!message||typeof message.title!=='string'||message.title.length>120||typeof message.body!=='string'||message.body.length>500||!['/settings','/matches','/my-list'].includes(message.url))throw new Error('Invalid notification');
   const now=Math.floor((options.now?.() ?? Date.now())/1000), request=options.fetch || fetch;
   if(!cached||cached.email!==email||cached.project!==project||cached.key!==pem||cached.until<=now+60){
-    let der;try{const body=pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');der=Uint8Array.from(atob(body),c=>c.charCodeAt(0))}catch{throw new Error('Invalid FCM key')}
+    let der;try{const body=pem.replace(/\\n/g,'\n').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');der=Uint8Array.from(atob(body),c=>c.charCodeAt(0))}catch{throw new Error('Invalid FCM key')}
     const key=await crypto.subtle.importKey('pkcs8',der,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
     const head=b64url(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'})));
     const claims=b64url(enc.encode(JSON.stringify({iss:email,scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600})));
