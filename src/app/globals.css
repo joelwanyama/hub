@@ -115,3 +115,7 @@ video::cue {
 [data-compact="true"] [data-player-frame] { width: 200px; height: 200px; min-height: 200px; aspect-ratio: auto; }
 
 .vibe-tabs .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+
+/* The fullscreen player uses the whole viewport; the embedded provider retains its own aspect ratio. */
+[data-player-frame]:fullscreen { width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; min-height: 0 !important; aspect-ratio: auto !important; background: #000; }
+[data-player-frame]:fullscreen iframe { width: 100% !important; height: 100% !important; }
