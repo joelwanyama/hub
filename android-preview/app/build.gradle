@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'com.google.gms.google-services' }
 android {
  namespace 'com.hub.staging'
  compileSdk 35
@@ -7,4 +7,4 @@ android {
  signingConfigs { preview { storeFile file(System.getenv('HUB_PREVIEW_KEYSTORE') ?: '/nonexistent'); storePassword System.getenv('HUB_PREVIEW_KEYPASS'); keyAlias 'hub-preview'; keyPassword System.getenv('HUB_PREVIEW_KEYPASS') } }
  buildTypes { debug { signingConfig signingConfigs.preview; debuggable false } }
 }
-dependencies { }
+dependencies { implementation platform('com.google.firebase:firebase-bom:33.7.0'); implementation 'com.google.firebase:firebase-messaging' }

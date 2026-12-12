@@ -10,3 +10,6 @@ tsconfig.tsbuildinfo
 .open-next/
 .wrangler/
 .dev.vars*
+
+# Local Firebase client configuration
+/android-preview/app/google-services.json
