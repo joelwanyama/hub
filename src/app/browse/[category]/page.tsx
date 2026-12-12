@@ -23,6 +23,13 @@ const CATEGORY_OPTIONS: Record<string, string[]> = {
   "new-popular": ["Trending", "Music", "Mixes", "Films", "Series", "Anime"],
 };
 
+function playableEntertainment(item: EntertainmentItem): DiscoverItem | null {
+  if (!item.trailerEmbedUrl) return null;
+  return {id:item.id, kind:"video", format:"video", title:item.title, creator:item.subtitle,
+    thumbnailUrl:item.backdropUrl || item.posterUrl, durationLabel:item.score || "Video",
+    viewCount:"", embedUrl:item.trailerEmbedUrl, watchUrl:item.trailerEmbedUrl};
+}
+
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
   const category = params?.category || "";
@@ -33,16 +40,18 @@ export default function BrowseCategoryPage() {
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
   const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
   const [customFilter, setCustomFilter] = useState("");
+  const [releaseYear, setReleaseYear] = useState("");
   const [ytSeed,setYtSeed]=useState("");
   useEffect(()=>{setYtSeed("");if(activeProfile.isKids||!["music","mixes","podcasts","playlists"].includes(category))return;const c=new AbortController();fetch("/api/youtube/library",{cache:"no-store",signal:c.signal,headers:{"x-hub-profile":activeProfile.id}}).then(r=>r.ok?r.json():null).then(data=>{if(c.signal.aborted||!data)return;const names=[...(data.subscriptions?.items||[]).map((x:{snippet?:{title?:string}})=>x.snippet?.title),...(data.likes?.items||[]).map((x:{snippet?:{channelTitle?:string}})=>x.snippet?.channelTitle)];const name=names.find((x:unknown)=>typeof x==="string"&&x.trim().length>1&&x.length<70);setYtSeed(name||"")}).catch(()=>{});return()=>c.abort()},[activeProfile.id,activeProfile.isKids,category]);
   const [tasteVersion, setTasteVersion] = useState(0);
   const [debouncedFilter,setDebouncedFilter]=useState("");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
   const {enabled,toggle,ready}=useSources(`browse-${category}`);
-  useEffect(()=>{setCustomFilter("")},[category]);
+  useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
@@ -51,7 +60,12 @@ export default function BrowseCategoryPage() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     setLoading(true);
+    setLoadError(false);
+    setEntertainmentItems([]);
+    setDiscoverItems([]);
 
     let activeGenre = "";
     try {
@@ -75,46 +89,35 @@ export default function BrowseCategoryPage() {
       : config.query;
 
     async function load() {
+      const get = async (url:string) => {
+        const response = await fetch(url,{signal:controller.signal});
+        if (!response.ok) throw new Error("Featured request failed");
+        return response.json();
+      };
       try {
-        if (config!.slug === "music" || config!.slug === "mixes" || config!.slug === "podcasts" || config!.slug === "playlists") {
-          const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}&private=1`
-          );
-          const data = await res.json();
+        const music = ["music","mixes","podcasts","playlists"].includes(config!.slug);
+        const discoveryUrl = `/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}${music ? "&private=1" : ""}`;
+        if (music) {
+          const data = await get(discoveryUrl);
+          if (!cancelled) {setEntertainmentItems([]);setDiscoverItems(Array.isArray(data.items) ? data.items : []);}
+        } else {
+          const kind = config!.slug === "anime" ? "anime" : config!.slug === "films" ? "films" : "series";
+          const year = (config!.slug === "films" || config!.slug === "series") && releaseYear ? `&year=${releaseYear}` : "";
+          const entertainmentUrl = `/api/entertainment?category=${kind}&filter=${encodeURIComponent(debouncedFilter)}${year}`;
+          // Display a useful source as soon as it arrives; a slow secondary source
+          // must not hide already available results. The final result still reports
+          // a complete failure only when neither source provided anything.
+          const catalogRequest = get(entertainmentUrl).then(value => {if (!cancelled && Array.isArray(value.items) && value.items.length) {setEntertainmentItems(value.items);setLoading(false)}return value});
+          const discoveryRequest = get(discoveryUrl).then(value => {if (!cancelled && Array.isArray(value.items) && value.items.length) {setDiscoverItems(value.items);setLoading(false)}return value});
+          const [catalog, discovery] = await Promise.allSettled([catalogRequest, discoveryRequest]);
           if (!cancelled) {
-            setEntertainmentItems([]);
-            setDiscoverItems(Array.isArray(data.items) ? data.items : []);
-          }
-        } else if (config!.slug === "anime") {
-          const [animeRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=anime&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(animeRes.items) ? animeRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
-          }
-        } else if (config!.slug === "series" || config!.slug === "new-popular") {
-          const [tvRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=series&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(tvRes.items) ? tvRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
-          }
-        } else if (config!.slug === "films") {
-          const [filmRes, ytRes] = await Promise.all([
-            fetch(`/api/entertainment?category=films&filter=${encodeURIComponent(debouncedFilter)}`).then((r) => r.json()),
-            fetch(`/api/discover?q=${encodeURIComponent(personalizedQuery)}&format=${config!.format}`).then((r) => r.json()),
-          ]);
-          if (!cancelled) {
-            setEntertainmentItems(Array.isArray(filmRes.items) ? filmRes.items : []);
-            setDiscoverItems(Array.isArray(ytRes.items) ? ytRes.items : []);
+            setEntertainmentItems(catalog.status === "fulfilled" && Array.isArray(catalog.value.items) ? catalog.value.items : []);
+            setDiscoverItems(discovery.status === "fulfilled" && Array.isArray(discovery.value.items) ? discovery.value.items : []);
+            setLoadError(catalog.status === "rejected" || discovery.status === "rejected");
           }
         }
       } catch {
-        // ignore
+        if (!cancelled) {setEntertainmentItems([]);setDiscoverItems([]);setLoadError(true);}
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -123,8 +126,10 @@ export default function BrowseCategoryPage() {
     load();
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
     };
-  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed]);
+  }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category]);
 
   if (!config) {
     return (
@@ -150,7 +155,7 @@ export default function BrowseCategoryPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white">{config.title}</h1>
           <p className="mt-1 text-xs md:text-sm text-zinc-400">{config.description}</p>
         </div>
-        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
+        <details className="w-full rounded-lg bg-zinc-900/70 px-3 py-2"><summary className="cursor-pointer text-sm font-semibold">Featured filters {customFilter ? `· ${customFilter}` : ""}{releaseYear ? ` · ${releaseYear}` : ""} ▾</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           {(tunedGenre || ytSeed) && ["music","mixes","podcasts","playlists"].includes(category) && (
             <button
               type="button"
@@ -172,7 +177,8 @@ export default function BrowseCategoryPage() {
             placeholder="Filter (e.g. 90s, Uganda, Lo-Fi)..."
             className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:border-white focus:outline-none"
           />
-        </div>{customFilter&&<button onClick={()=>setCustomFilter("")} className="mt-2 text-xs underline text-zinc-400">Clear filter</button>}</details>
+          {(category === "films" || category === "series") && <label className="flex items-center gap-2 text-xs text-zinc-300">{category === "films" ? "Release year" : "First aired"}<select aria-label={category === "films" ? "Release year" : "First aired year"} value={releaseYear} onChange={e=>setReleaseYear(e.target.value)} className="rounded-full border border-white/15 bg-zinc-900 px-3.5 py-1.5 text-xs text-white"><option value="">Any year</option>{Array.from({length:new Date().getFullYear()+3-1888},(_,i)=>new Date().getFullYear()+2-i).map(year=><option key={year} value={year}>{year}</option>)}</select></label>}
+        </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube results.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>
       </div>
 
       <SourceControls enabled={enabled} toggle={toggle} label="Featured" />
@@ -180,7 +186,7 @@ export default function BrowseCategoryPage() {
       {ready&&enabled.featured&&<>
       {/* Netflix-style Sub-Category Option Pills */}
       {CATEGORY_OPTIONS[config.slug] && (
-        <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Featured topics">
+        <div className="mt-7 mb-3 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Featured topics">
           {CATEGORY_OPTIONS[config.slug].map((opt) => {
             const active =
               (opt === "Trending" && !customFilter) ||
@@ -190,6 +196,7 @@ export default function BrowseCategoryPage() {
                 key={opt}
                 type="button"
                 onClick={() => setCustomFilter(opt === "Trending" ? "" : opt)}
+                aria-pressed={active}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   active
                     ? "bg-white text-black"
@@ -211,10 +218,11 @@ export default function BrowseCategoryPage() {
         </div>
       ) : (
         <div className="space-y-10 mt-6">
+          {!entertainmentItems.length && !discoverItems.length && (loadError ? <p role="status" className="text-sm text-zinc-400">Featured results could not load. Try again or choose another topic.</p> : <p role="status" className="text-sm text-zinc-400">No featured results are available for this selection. Try another topic or clear the filter.</p>)}
           {entertainmentItems.length > 0 && (
             <section>
               <h2 className="text-lg font-bold text-white mb-3">
-                Trending {category === "films" ? "Films" : "Anime & Series"}
+                {customFilter ? `${customFilter} · ` : ""}{category === "films" ? "Films" : category === "series" ? "Series" : category === "anime" ? "Anime" : "Series"}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
                 {entertainmentItems.map((item) => (
@@ -224,31 +232,22 @@ export default function BrowseCategoryPage() {
                     tabIndex={0}
                     onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } }}
                     onClick={() => {
-                      if (item.trailerEmbedUrl) {
-                        playItem({
-                          id: item.id,
-                          kind: "video",
-                          format: "video",
-                          title: item.title,
-                          creator: item.subtitle,
-                          thumbnailUrl: item.backdropUrl || item.posterUrl,
-                          durationLabel: item.score || "Trailer",
-                          viewCount: "",
-                          embedUrl: item.trailerEmbedUrl,
-                          watchUrl: item.trailerEmbedUrl,
-                        });
+                      const selected = playableEntertainment(item);
+                      if (selected) {
+                        const queue = entertainmentItems.map(playableEntertainment).filter((value): value is DiscoverItem => value !== null);
+                        playItem(selected, queue);
                       }
                     }}
                     className="group text-left rounded-md overflow-hidden border border-[#2a2b36] bg-[#14141a] transition hover:border-[#686c82]"
                   >
                     <div className="relative aspect-[2/3] w-full bg-zinc-900">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      {item.posterUrl && <img
                         src={item.posterUrl}
                         alt={item.title}
                         loading="lazy"
                         className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
+                      />}
                       {item.releaseDate && item.releaseDate > new Date().toISOString().slice(0,10) && <span className="absolute top-2 left-2 rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-bold text-white">UPCOMING</span>}
                       {item.score && (
                         <span className="absolute top-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-green-400">
