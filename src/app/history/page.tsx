@@ -1,14 +1,18 @@
 "use client";
 
-import React, {useEffect, useState} from "react";
+import React, {useCallback, useEffect, useState} from "react";
 import type {DiscoverItem} from "@/app/api/discover/route";
 import {useHub} from "@/lib/store";
 import {categoryOf, historyFor, removeHistory, HISTORY_EVENT} from "@/lib/history";
+import {EntertainmentDetails} from '@/components/EntertainmentDetails';
+import {savedEntertainmentDetails} from '@/lib/entertainmentDetails';
 import {useGlobalPlayer} from "@/components/GlobalPlayerContext";
 
 export default function History() {
   const {activeProfile} = useHub();
   const {playItem} = useGlobalPlayer();
+  const [details,setDetails]=useState<DiscoverItem|null>(null);
+  const closeDetails=useCallback(()=>setDetails(null),[]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
@@ -21,7 +25,7 @@ export default function History() {
     window.addEventListener(HISTORY_EVENT, refresh);
     return () => window.removeEventListener(HISTORY_EVENT, refresh);
   }, [activeProfile.id]);
-  useEffect(() => {setSearch(""); setGroup("All");}, [activeProfile.id]);
+  useEffect(() => {setSearch(""); setGroup("All"); setDetails(null);}, [activeProfile.id]);
   useEffect(() => {
     if (group !== "All" && !categories.includes(group)) setGroup("All");
   }, [items, group]);
@@ -52,9 +56,11 @@ export default function History() {
             {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" className="w-full aspect-video object-cover rounded"/> : <div aria-hidden="true" className="w-full aspect-video rounded bg-zinc-800"/>}
             <p className="mt-2 text-sm font-semibold">{item.title}</p><p className="text-xs text-zinc-400">{item.creator}</p>
           </button>
+          {savedEntertainmentDetails(item)&&<button type="button" aria-label={`Details: ${item.title}`} onClick={()=>setDetails(item)} className="mt-3 mr-3 rounded bg-white/10 px-3 py-1.5 text-xs font-semibold text-white">Details</button>}
           <button type="button" aria-label={`Remove ${item.title} from history`} className="text-xs text-zinc-400 mt-3 underline" onClick={() => removeHistory(activeProfile.id, item.id)}>Remove</button>
         </div>)}
       </div>
     </section>)}
+    {details&&savedEntertainmentDetails(details)&&<EntertainmentDetails item={savedEntertainmentDetails(details)!} original={details} queue={visible} onClose={closeDetails}/>}
   </main>;
 }

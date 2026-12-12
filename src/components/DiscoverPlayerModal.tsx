@@ -8,6 +8,7 @@ import { AnimeYouTubeResults } from "./AnimeYouTubeResults";
 import { AnimeFallbackPlayer } from "./AnimeFallbackPlayer";
 import { LiveTvPlayer } from "./LiveTvPlayer";
 import { useHub } from "@/lib/store";
+import { readEpisodeSelection,writeEpisodeSelection } from "@/lib/episodeSelection";
 import { OpenFilmPlayer } from "./OpenFilmPlayer";
 
 interface DiscoverPlayerModalProps {
@@ -24,8 +25,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const [mode, setMode] = useState<"video" | "lyrics">("video");
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
-  const [season, setSeason] = useState(1);
-  const [episode, setEpisode] = useState(1);
+  const [season, setSeason] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).season : 1);
+  const [episode, setEpisode] = useState(()=>item ? readEpisodeSelection(activeProfile.id,item.id).episode : 1);
   const [playerAttempt, setPlayerAttempt] = useState(0);
   const [animeSources, setAnimeSources] = useState<{episodes:{title:string;site:string;url:string}[]; links:{site:string;url:string}[]; trailer:string|null; error?:string}|null>(null);
   useEffect(() => {
@@ -41,14 +42,8 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
     setMode("video");
     setLyrics(null);
 
-    let savedSeason = 1, savedEpisode = 1;
-    if (item.id.startsWith("tmdb-tv-") || item.id.startsWith("tmdb-anime-")) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(`hub_episode_v1_${activeProfile.id}_${item.id}`) || "null");
-        if (Number.isInteger(saved?.season) && saved.season >= 1 && saved.season <= 999 && Number.isInteger(saved?.episode) && saved.episode >= 1 && saved.episode <= 10000) { savedSeason = saved.season; savedEpisode = saved.episode; }
-      } catch { /* Storage can be unavailable or corrupted. */ }
-    }
-    setSeason(savedSeason); setEpisode(savedEpisode); setPlayerAttempt(0);
+    const selection = (item.id.startsWith("tmdb-tv-") || item.id.startsWith("tmdb-anime-")) ? readEpisodeSelection(activeProfile.id,item.id) : {season:1,episode:1};
+    setSeason(selection.season); setEpisode(selection.episode); setPlayerAttempt(0);
   }, [item?.id, activeProfile.id]);
 
   useEffect(() => {
@@ -113,7 +108,7 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   let youtubeLink = "";
   try { const u = new URL(item.watchUrl); if (["youtube.com","www.youtube.com","youtu.be"].includes(u.hostname) && u.protocol === "https:") youtubeLink = u.href; } catch {}
   const rememberEpisode = (nextSeason:number, nextEpisode:number) => {
-    try { localStorage.setItem(`hub_episode_v1_${activeProfile.id}_${item.id}`, JSON.stringify({season:nextSeason, episode:nextEpisode})); } catch { /* Playback still works without storage. */ }
+    writeEpisodeSelection(activeProfile.id,item.id,{season:nextSeason,episode:nextEpisode});
     setSeason(nextSeason); setEpisode(nextEpisode);
   };
   const enterFullScreen = async () => {
