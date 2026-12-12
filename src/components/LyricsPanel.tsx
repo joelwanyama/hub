@@ -6,7 +6,7 @@ type LyricsResult={track:string;artist:string;album:string;duration:number|null;
 export function LyricsPanel({shown,trackKey,track,artist,clock,state}:{shown:boolean;trackKey:string;track:string;artist:string;clock:number|null;state:'loading'|'ready'|'unavailable'}){
  const [source,setSource]=useState(''),[saved,setSaved]=useState(false),[saveNotice,setSaveNotice]=useState('');
  const storageKey=`hub_lyrics_v1:${encodeURIComponent(trackKey)}`;
- useEffect(()=>{try{const text=localStorage.getItem(storageKey);setSource(text||'');setSaved(!!text)}catch{setSaveNotice('Saved lyrics are unavailable.')}},[storageKey]);
+ useEffect(()=>{const read=()=>{try{const text=localStorage.getItem(storageKey);setSource(text||'');setSaved(!!text)}catch{setSaveNotice('Saved lyrics are unavailable.')}};const onSaved=(e:Event)=>{if((e as CustomEvent).detail===storageKey)read()};read();window.addEventListener('hub:lyrics-saved',onSaved);return()=>window.removeEventListener('hub:lyrics-saved',onSaved)},[storageKey]);
  function saveLyrics(text:string){if(!text.trim())return false;setSource(text);try{localStorage.setItem(storageKey,text);setSaved(true);setSaveNotice('Saved to this track.');return true}catch{setSaveNotice('Lyrics opened but could not be saved on this device.');return false}}
  function removeLyrics(){try{localStorage.removeItem(storageKey);setSaved(false);setSaveNotice('Saved lyrics removed.')}catch{setSaveNotice('Could not remove saved lyrics.')}}
  const [queryTrack,setQueryTrack]=useState(track.slice(0,120)),[queryArtist,setQueryArtist]=useState(artist.slice(0,120)),[result,setResult]=useState<LyricsResult|null>(null),[candidates,setCandidates]=useState<LyricsResult[]>([]),[searching,setSearching]=useState(false);
