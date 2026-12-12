@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {readBrowseSnapshot,saveBrowseSnapshot,clearBrowseSnapshot,type BrowseSnapshot} from "@/lib/browseReturn";
 import { useParams } from "next/navigation";
 import { getCategory } from "@/lib/categories";
 import type { DiscoverItem } from "@/app/api/discover/route";
@@ -33,29 +34,37 @@ function playableEntertainment(item: EntertainmentItem): DiscoverItem | null {
 
 export default function BrowseCategoryPage() {
   const params = useParams<{ category: string }>();
-  const category = params?.category || "";
+  const {activeProfile,hydrated}=useHub();const category=params?.category||"";
+  if(!hydrated)return <div className="min-h-screen bg-[#0b0b0f] pt-28 px-4 text-sm text-zinc-400">Loading profile…</div>;
+  return <BrowseCategoryContent key={`${activeProfile.id}:${category}`} category={category}/>;
+}
+function BrowseCategoryContent({category}:{category:string}) {
   const config = getCategory(category);
   const { playItem } = useGlobalPlayer();
   const {activeProfile}=useHub();
+  const [restored]=useState(()=>['films','series'].includes(category)?readBrowseSnapshot(activeProfile.id,category):null);
+  const restoredKey=restored?JSON.stringify([restored.filter,restored.year]):'';
+  const cacheKey=useRef(restoredKey);
+  const [loadedKey,setLoadedKey]=useState(restoredKey);
 
   const [details,setDetails]=useState<EntertainmentItem|null>(null);
   const closeDetails=useCallback(()=>setDetails(null),[]);
   useEffect(()=>setDetails(null),[activeProfile.id,category]);
   const [discoverItems, setDiscoverItems] = useState<DiscoverItem[]>([]);
-  const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [entertainmentItems, setEntertainmentItems] = useState<EntertainmentItem[]>(()=>restored?.items||[]);
+  const [loading, setLoading] = useState(!restored);
   const [loadError, setLoadError] = useState(false);
-  const [pageInfo,setPageInfo]=useState({page:1,hasMore:false,loading:false,error:false,limitReached:false});
+  const [pageInfo,setPageInfo]=useState(()=>restored?{page:restored.page,hasMore:restored.hasMore,loading:false,error:false,limitReached:restored.limitReached}:{page:1,hasMore:false,loading:false,error:false,limitReached:false});
   const pageController=useRef<AbortController|null>(null);
   const pageContext=useRef(0);
   const [tunedGenre, setTunedGenre] = useState<string | null>(null);
   const [useMyVibe, setUseMyVibe] = useState(true);
-  const [customFilter, setCustomFilter] = useState("");
-  const [releaseYear, setReleaseYear] = useState("");
+  const [customFilter, setCustomFilter] = useState(()=>restored?.filter||"");
+  const [releaseYear, setReleaseYear] = useState(()=>restored?.year||"");
   const [ytSeed,setYtSeed]=useState("");
   useEffect(()=>{setYtSeed("");if(activeProfile.isKids||!["music","mixes","podcasts","playlists"].includes(category))return;const c=new AbortController();fetch("/api/youtube/library",{cache:"no-store",signal:c.signal,headers:{"x-hub-profile":activeProfile.id}}).then(r=>r.ok?r.json():null).then(data=>{if(c.signal.aborted||!data)return;const names=[...(data.subscriptions?.items||[]).map((x:{snippet?:{title?:string}})=>x.snippet?.title),...(data.likes?.items||[]).map((x:{snippet?:{channelTitle?:string}})=>x.snippet?.channelTitle)];const name=names.find((x:unknown)=>typeof x==="string"&&x.trim().length>1&&x.length<70);setYtSeed(name||"")}).catch(()=>{});return()=>c.abort()},[activeProfile.id,activeProfile.isKids,category]);
   const [tasteVersion, setTasteVersion] = useState(0);
-  const [debouncedFilter,setDebouncedFilter]=useState("");
+  const [debouncedFilter,setDebouncedFilter]=useState(()=>restored?.filter||"");
   useEffect(()=>{const timer=setTimeout(()=>setDebouncedFilter(customFilter),300);return()=>clearTimeout(timer)},[customFilter]);
   const {enabled,toggle,ready}=useSources(`browse-${category}`);
   const titleCategory=["films","series","anime"].includes(category);
@@ -64,11 +73,13 @@ export default function BrowseCategoryPage() {
   const sourceContext=`${activeProfile.id}:${category}`;
   const selectedView=titleView?.context===sourceContext?titleView.view:'titles';
   useEffect(()=>setTitleView(null),[sourceContext]);
-  useEffect(()=>{setCustomFilter("");setReleaseYear("")},[category]);
   useEffect(()=>{const refresh=()=>setTasteVersion(v=>v+1);window.addEventListener("hub:taste-changed",refresh);return()=>window.removeEventListener("hub:taste-changed",refresh)},[]);
 
   useEffect(() => {
     if (titleCategory && selectedView === 'youtube') return;
+    const nextKey=JSON.stringify([debouncedFilter,releaseYear]);
+    if(restored && cacheKey.current===nextKey)return;
+    cacheKey.current='';
     if (!config) {
       setLoading(false);
       return;
@@ -123,6 +134,7 @@ export default function BrowseCategoryPage() {
           const catalog = await get(entertainmentUrl);
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(catalog.items) ? catalog.items : []);
+            setLoadedKey(nextKey);
             setPageInfo({page:1,hasMore:catalog.hasMore===true,loading:false,error:false,limitReached:catalog.limitReached===true});
             setDiscoverItems([]);
           }
@@ -142,6 +154,21 @@ export default function BrowseCategoryPage() {
       pageController.current?.abort();pageController.current=null;
     };
   }, [config, useMyVibe, debouncedFilter, tasteVersion, activeProfile.id, ytSeed, releaseYear, category, titleCategory, selectedView]);
+
+  // Keep only settled, profile-scoped title grids in short-lived memory.
+  const snapshotRef=useRef<Omit<BrowseSnapshot,'savedAt'>|null>(null);
+  const scrollRef=useRef(restored?.scrollY||0);
+  if(['films','series'].includes(category)&&selectedView==='titles'&&!loading&&!loadError&&!pageInfo.loading&&loadedKey===JSON.stringify([debouncedFilter,releaseYear])&&customFilter.trim()===debouncedFilter.trim())snapshotRef.current={profile:activeProfile.id,category,filter:debouncedFilter,year:releaseYear,origin:'',language:'',items:entertainmentItems,page:pageInfo.page,hasMore:pageInfo.hasMore,limitReached:pageInfo.limitReached,note:'',scrollY:scrollRef.current};
+  else if(selectedView==='titles')snapshotRef.current=null;
+  useEffect(()=>{if(['films','series'].includes(category)&&selectedView==='titles'&&!snapshotRef.current)clearBrowseSnapshot(activeProfile.id,category)},[category,activeProfile.id,selectedView,loading,loadError,customFilter,debouncedFilter,releaseYear,pageInfo.loading]);
+  useEffect(()=>{
+    const path=`/browse/${category}`;let leaving=false,leaveTimer=0;
+    const record=()=>{if(!leaving&&location.pathname===path)scrollRef.current=window.scrollY};
+    const capture=(event:MouseEvent)=>{const a=event.target instanceof Element?event.target.closest('a[href]'):null;if(!(a instanceof HTMLAnchorElement)||a.target==='_blank'||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;try{const u=new URL(a.href);if(u.origin===location.origin&&(u.pathname!==location.pathname||u.search!==location.search)){scrollRef.current=window.scrollY;leaving=true;clearTimeout(leaveTimer);leaveTimer=window.setTimeout(()=>{if(location.pathname===path){leaving=false;record()}},2000)}}catch{}};
+    window.addEventListener('scroll',record,{passive:true});document.addEventListener('click',capture,true);
+    let stop=()=>{};if(restored){let active=true,frame=0,timer=0;let observer:ResizeObserver|null=null;const cancel=()=>{active=false;cancelAnimationFrame(frame);clearTimeout(timer);observer?.disconnect();window.removeEventListener('wheel',cancel);window.removeEventListener('touchstart',cancel);window.removeEventListener('keydown',cancel)};const attempt=(force=false)=>{if(!active)return;const max=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)-innerHeight;if(force||max>=restored.scrollY){window.scrollTo({top:restored.scrollY,behavior:'instant'});scrollRef.current=window.scrollY;cancel()}};if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(()=>attempt());observer.observe(document.body)}window.addEventListener('wheel',cancel,{passive:true});window.addEventListener('touchstart',cancel,{passive:true});window.addEventListener('keydown',cancel);frame=requestAnimationFrame(()=>attempt());timer=window.setTimeout(()=>attempt(true),4000);stop=cancel}
+    return()=>{stop();clearTimeout(leaveTimer);window.removeEventListener('scroll',record);document.removeEventListener('click',capture,true);if(snapshotRef.current)saveBrowseSnapshot({...snapshotRef.current,scrollY:scrollRef.current})};
+  },[activeProfile.id,category,restored]);
 
   async function loadMore(){
     if(!["films","series"].includes(category)||pageInfo.loading||!pageInfo.hasMore||pageController.current)return;
