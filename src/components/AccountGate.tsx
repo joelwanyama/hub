@@ -1,0 +1,13 @@
+"use client";
+import {useCallback,useEffect,useState} from 'react';
+type Status='loading'|'signed-out'|'ready'|'different-account'|'unavailable'|'storage-error';
+const DEVICE_ACCOUNT='hub_account_owner_v1';
+/** Google authenticates the account; existing profiles and saved items remain on this device. */
+export function AccountGate({children}:{children:React.ReactNode}){
+ const [status,setStatus]=useState<Status>('loading');
+ const check=useCallback(async()=>{const host=location.hostname;const managed=host==='hub-cloudflare.hub-2d4.workers.dev'||host==='localhost'||host==='127.0.0.1';const oldWebView=/;\s*wv\)/i.test(navigator.userAgent)&&!/\bHubAndroid\/2\b/.test(navigator.userAgent);if(!managed||oldWebView){setStatus('ready');return}setStatus('loading');try{const r=await fetch('/api/google/session',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(r.status===401){setStatus('signed-out');return}if(!r.ok)throw Error();const user=await r.json();if(!user.connected||typeof user.accountId!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(user.accountId))throw Error();try{const existing=localStorage.getItem(DEVICE_ACCOUNT);if(existing&&existing!==user.accountId){setStatus('different-account');return}if(!existing)localStorage.setItem(DEVICE_ACCOUNT,user.accountId)}catch{setStatus('storage-error');return}setStatus('ready')}catch{setStatus('unavailable')}},[]);
+ useEffect(()=>{check()},[check]);
+ async function signOut(){try{const r=await fetch('/api/google/session',{method:'DELETE'});if(!r.ok)throw Error();setStatus('signed-out')}catch{setStatus('unavailable')}}
+ if(status==='ready')return <>{children}</>;
+ return <main className="min-h-[100dvh] bg-[#0b0b0f] text-white flex items-center justify-center px-6"><div className="w-full max-w-sm rounded-3xl border border-white/10 bg-zinc-900 p-7"><h1 className="text-3xl font-black text-red-500">Hub</h1>{status==='loading'?<p className="mt-5 text-zinc-400">Loading…</p>:status==='signed-out'?<><p className="mt-4 text-zinc-300">Sign in to continue.</p><a className="mt-6 inline-block rounded-lg bg-white px-5 py-3 font-bold text-black" href="/api/google/auth">Continue with Google</a><p className="mt-4 text-sm text-zinc-400">Your profiles stay on this device.</p></>:status==='different-account'?<><p className="mt-4 text-zinc-300">This device has profiles for another Google account.</p><button className="mt-6 rounded-lg bg-white px-5 py-3 font-bold text-black" onClick={signOut}>Choose another account</button></>:<><p className="mt-4 text-zinc-300">{status==='storage-error'?'Hub could not access this device’s saved data.':'Could not connect to Hub.'}</p><button className="mt-6 rounded-lg bg-white px-5 py-3 font-bold text-black" onClick={check}>Try again</button></>}</div></main>;
+}

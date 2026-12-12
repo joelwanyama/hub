@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { HubProvider, useHub } from "@/lib/store";
 import { GlobalPlayerProvider } from "./GlobalPlayerContext";
+import { AccountGate } from "./AccountGate";
 import { ProfileSetup } from "./ProfileSetup";
 import { SectionNav } from "./SectionNav";
 import { MobileNav } from "./MobileNav";
@@ -51,7 +52,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <PwaProvider><HubProvider>
+    <PwaProvider><AccountGate><HubProvider>
       <GlobalPlayerProvider>
         <ShellFrame>{children}</ShellFrame>
         <ContentNotifications />
@@ -60,6 +61,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <MiniPlayerBar />
         <MusicOnboarding />
       </GlobalPlayerProvider>
-    </HubProvider></PwaProvider>
+    </HubProvider></AccountGate></PwaProvider>
   );
 }
