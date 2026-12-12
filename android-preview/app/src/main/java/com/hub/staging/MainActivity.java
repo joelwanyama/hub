@@ -23,6 +23,7 @@ import android.widget.Toast;
 public final class MainActivity extends Activity {
   private static final String HOME = "https://hub-cloudflare.hub-2d4.workers.dev/";
   private WebView web;
+  private HubUpdater updater;
   private FrameLayout root;
   private View fullScreenView;
   private WebChromeClient.CustomViewCallback fullScreenCallback;
@@ -30,6 +31,7 @@ public final class MainActivity extends Activity {
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
+    updater=new HubUpdater(this);
     getWindow().setStatusBarColor(Color.rgb(5,5,9));
     getWindow().setNavigationBarColor(Color.rgb(5,5,9));
     root = new FrameLayout(this);
@@ -66,6 +68,7 @@ public final class MainActivity extends Activity {
     root.addView(web, 0, new FrameLayout.LayoutParams(-1,-1));
     if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
   }
+  @Override protected void onResume(){super.onResume();if(updater!=null)updater.check();}
   private boolean handleUri(Uri uri) {
     if (uri == null) return true;
     String scheme = uri.getScheme();
@@ -115,5 +118,5 @@ public final class MainActivity extends Activity {
     super.onBackPressed();
   }
   @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(web!=null)web.saveState(state);}
-  @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);closeFullScreen();if(web!=null){root.removeView(web);web.destroy();web=null;}super.onDestroy();}
+  @Override protected void onDestroy(){if(updater!=null)updater.close();handler.removeCallbacksAndMessages(null);closeFullScreen();if(web!=null){root.removeView(web);web.destroy();web=null;}super.onDestroy();}
 }
