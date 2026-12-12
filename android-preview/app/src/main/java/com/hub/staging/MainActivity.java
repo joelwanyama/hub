@@ -20,6 +20,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -58,6 +59,8 @@ public final class MainActivity extends Activity {
   private FrameLayout root;
   private SwipeRefreshLayout refreshLayout;
   private boolean playerOpen;
+  private boolean screenAwake;
+  private int uiFlagsBeforeFullScreen;
   private int orientationBeforeFullScreen = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
   private View fullScreenView;
   private FullscreenControls fullScreenControls;
@@ -121,6 +124,7 @@ public final class MainActivity extends Activity {
     openNotificationPath();
   }
   @Override protected void onResume(){super.onResume();if(updater!=null)updater.check();}
+  private void setScreenAwake(boolean active){screenAwake=active;if(screenAwake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
   private boolean pushPermission(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
   private void pushReply(JavaScriptReplyProxy reply,String id,String token,String error){try{JSONObject result=new JSONObject().put("id",id);if(token!=null)result.put("token",token);if(error!=null)result.put("error",error);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;try{reply.postMessage(result.toString());}catch(RuntimeException ignored){}});}catch(Exception ignored){}}
   private void activatePush(JavaScriptReplyProxy reply,String id){
@@ -133,6 +137,7 @@ public final class MainActivity extends Activity {
       if(!main||!"https".equals(origin.getScheme())||!"hub-cloudflare.hub-2d4.workers.dev".equals(origin.getHost()))return;
       try{String raw=message.getData();if(raw==null||raw.length()>16000)return;JSONObject j=new JSONObject(raw);String id=j.optString("id"),op=j.optString("op");if(!id.matches("[a-zA-Z0-9_-]{1,64}"))return;
         if("media".equals(op)){String state=j.optString("state"),title=j.optString("title"),artist=j.optString("artist"),artwork=j.optString("artwork");double position=j.optDouble("position",0),duration=j.optDouble("duration",0);runOnUiThread(()->HubMediaService.update(this,state,title,artist,artwork,position,duration));pushReply(reply,id,null,null);
+        }else if("screen-awake".equals(op)){boolean awake=j.optBoolean("active",false);runOnUiThread(()->setScreenAwake(awake));pushReply(reply,id,null,null);
         }else if("player".equals(op)){playerOpen=j.optBoolean("active",false);pushReply(reply,id,null,null);
         }else if("enable".equals(op)){
           if(!pushPermission()){if(pendingPush!=null){pushReply(reply,id,null,"Permission request already open.");return;}pendingPush=reply;pendingPushId=id;requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},PUSH_PERMISSION);}
@@ -209,7 +214,7 @@ public final class MainActivity extends Activity {
       return handleUri(uri);
     }
     @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);if(refreshLayout!=null)refreshLayout.setRefreshing(false);}
-    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){topPage=url;super.onPageStarted(view,url,favicon);}
+    @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){setScreenAwake(false);topPage=url;super.onPageStarted(view,url,favicon);}
     @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){WebResourceResponse asset=assetLoader.shouldInterceptRequest(request.getUrl());if(asset!=null)return asset;WebResourceResponse blocked=adblock.filter(request,topPage);return blocked!=null?blocked:super.shouldInterceptRequest(view,request);}
     @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
       if(request.isForMainFrame()&&refreshLayout!=null)refreshLayout.setRefreshing(false);
@@ -240,6 +245,8 @@ public final class MainActivity extends Activity {
     @Override public void onShowCustomView(View view, CustomViewCallback callback) {
       if (fullScreenView != null) { callback.onCustomViewHidden(); return; }
       orientationBeforeFullScreen=getRequestedOrientation();
+      uiFlagsBeforeFullScreen=getWindow().getDecorView().getSystemUiVisibility();
+      getWindow().getDecorView().setSystemUiVisibility(uiFlagsBeforeFullScreen|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
       fullScreenView=view; fullScreenCallback=callback; web.setVisibility(View.GONE);
       setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
       fullScreenControls=new FullscreenControls(MainActivity.this,view);
@@ -250,6 +257,7 @@ public final class MainActivity extends Activity {
   private void closeFullScreen() {
     if(fullScreenView==null)return;
     if(fullScreenControls!=null){fullScreenControls.restore();fullScreenControls.removeView(fullScreenView);root.removeView(fullScreenControls);fullScreenControls=null;} fullScreenView=null; web.setVisibility(View.VISIBLE);
+    getWindow().getDecorView().setSystemUiVisibility(uiFlagsBeforeFullScreen);
     setRequestedOrientation(orientationBeforeFullScreen);
     if(fullScreenCallback!=null){ WebChromeClient.CustomViewCallback cb=fullScreenCallback;fullScreenCallback=null;cb.onCustomViewHidden(); }
   }
