@@ -3,7 +3,7 @@
 import React, {useCallback, useEffect, useState} from "react";
 import type {DiscoverItem} from "@/app/api/discover/route";
 import {useHub} from "@/lib/store";
-import {categoryOf, historyFor, removeHistory, HISTORY_EVENT} from "@/lib/history";
+import {categoryOf, readHistoryForEdit, removeHistory, HISTORY_EVENT} from "@/lib/history";
 import {EntertainmentDetails} from '@/components/EntertainmentDetails';
 import {savedEntertainmentDetails} from '@/lib/entertainmentDetails';
 import {useGlobalPlayer} from "@/components/GlobalPlayerContext";
@@ -14,13 +14,14 @@ export default function History() {
   const [details,setDetails]=useState<DiscoverItem|null>(null);
   const closeDetails=useCallback(()=>setDetails(null),[]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
+  const [historyError,setHistoryError]=useState(false);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("All");
   const categories: string[] = Array.from(new Set(items.map(categoryOf))).sort();
   const visible = items.filter(item => (group === "All" || categoryOf(item) === group) && `${item.title} ${item.creator}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
-    const refresh = () => setItems(historyFor(activeProfile.id));
+    const refresh = () => {try{setItems(readHistoryForEdit(activeProfile.id));setHistoryError(false)}catch{setItems([]);setHistoryError(true)}};
     refresh();
     window.addEventListener(HISTORY_EVENT, refresh);
     return () => window.removeEventListener(HISTORY_EVENT, refresh);
@@ -47,7 +48,7 @@ export default function History() {
       </div>
     </details>}
     {items.length > 0 && !visible.length && <p className="mt-6 text-zinc-400">No history matches these filters.</p>}
-    {!items.length && <p className="mt-8 text-zinc-400">No history yet.</p>}
+    {historyError ? <p role="alert" className="mt-8 text-amber-300">History could not be read. Existing history was not changed.</p> : !items.length && <p className="mt-8 text-zinc-400">No history yet.</p>}
     {Array.from(new Set(visible.map(categoryOf))).sort().map(category => <section key={category} className="mt-8">
       <h2 className="text-lg font-bold">{category}</h2>
       <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">

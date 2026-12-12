@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {clearBrowseSnapshots} from './browseReturn';
 import {clearListContext} from './listReturn';
 import { CATALOG, getTitleById, getTitlesForProfile } from "./catalog";
@@ -49,6 +49,9 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<HubPersistedState>(createSeedState);
   const [hydrated, setHydrated] = useState(false);
   const [needsSetup,setNeedsSetup]=useState(true);
+  const [storageReadError,setStorageReadError]=useState(false);
+  const [storageWriteError,setStorageWriteError]=useState(false);
+  const pendingProfileCleanup=useRef(new Set<string>());
   const [detailModalTitleId, setDetailModalTitleId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,7 +59,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as HubPersistedState;
-        if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+        if (!parsed || !Array.isArray(parsed.profiles) || !parsed.profiles.length || parsed.profiles.some(p=>!p || typeof p.id!=='string' || !p.id || typeof p.name!=='string') || typeof parsed.activeProfileId!=='string' || !parsed.perProfile || typeof parsed.perProfile!=='object' || Array.isArray(parsed.perProfile)) throw Error('Invalid profile storage');
+        {
           if (!parsed.profiles.some(p=>p.id==='prof-kids')) {
             const seed=createSeedState();
             parsed.profiles=[...parsed.profiles,...seed.profiles];
@@ -67,20 +71,24 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {
-      // ignore corrupted storage and retain seed
+      // Never replace an unreadable profile record with a fresh seed.
+      setStorageReadError(true);
     } finally {
       setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || storageReadError) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // Remove collection data only after the profile deletion is durably stored.
+      for(const id of pendingProfileCleanup.current){if(!state.profiles.some(p=>p.id===id)){window.localStorage.removeItem(`hub_custom_lists_v1_${id}`);clearBrowseSnapshots(id);clearListContext(id);pendingProfileCleanup.current.delete(id)}}
+      setStorageWriteError(false);
     } catch {
-      // ignore storage quota errors
+      setStorageWriteError(true);
     }
-  }, [state, hydrated]);
+  }, [state, hydrated, storageReadError]);
 
   const activeProfile = useMemo(
     () => state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0],
@@ -163,8 +171,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProfile = useCallback((profileId: string) => {
     if (!state.profiles.some(p=>p.id===profileId) || state.profiles.length<=1 || profileId==='prof-kids' || state.profiles.filter(p=>!p.isKids).length<=1) return;
-    try{localStorage.removeItem(`hub_custom_lists_v1_${profileId}`)}catch{/* Profile deletion can proceed if storage is unavailable. */}
-    clearBrowseSnapshots(profileId);clearListContext(profileId);
+    pendingProfileCleanup.current.add(profileId);
     setState((prev) => {
       if (prev.profiles.length <= 1 || profileId==='prof-kids'  || prev.profiles.filter(p=>!p.isKids).length<=1) return prev;
       const nextProfiles = prev.profiles.filter((p) => p.id !== profileId);
@@ -317,7 +324,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <HubContext.Provider value={value}>{children}</HubContext.Provider>;
+  if(hydrated&&storageReadError)return <main className="min-h-screen bg-[#0b0b0f] px-5 pt-24 text-white"><h1 className="text-2xl font-bold">Hub couldn’t read its profile data</h1><p role="alert" className="mt-4 max-w-xl text-sm text-amber-300">Your existing data has not been replaced. Check whether browser storage is available, then try again. Don’t clear site data if you want to preserve it.</p><button type="button" onClick={()=>window.location.reload()} className="mt-5 rounded bg-white/10 px-4 py-3 font-semibold">Try again</button></main>;
+  return <HubContext.Provider value={value}>{storageWriteError&&<div role="alert" className="fixed inset-x-0 top-0 z-[100] bg-amber-200 p-3 text-center text-sm font-semibold text-black">Hub couldn’t save profile changes to this device. Check browser storage.</div>}{children}</HubContext.Provider>;
 }
 
 export function useHub() {

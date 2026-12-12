@@ -78,7 +78,7 @@ function BrowseCategoryContent({category}:{category:string}) {
   useEffect(() => {
     if (titleCategory && selectedView === 'youtube') return;
     const nextKey=JSON.stringify([debouncedFilter,releaseYear]);
-    if(restored && cacheKey.current===nextKey)return;
+    if(cacheKey.current===nextKey)return;
     cacheKey.current='';
     if (!config) {
       setLoading(false);
@@ -135,6 +135,7 @@ function BrowseCategoryContent({category}:{category:string}) {
           if (!cancelled) {
             setEntertainmentItems(Array.isArray(catalog.items) ? catalog.items : []);
             setLoadedKey(nextKey);
+            cacheKey.current=nextKey;
             setPageInfo({page:1,hasMore:catalog.hasMore===true,loading:false,error:false,limitReached:catalog.limitReached===true});
             setDiscoverItems([]);
           }
@@ -236,7 +237,7 @@ function BrowseCategoryContent({category}:{category:string}) {
         </div>{(category === "films" || category === "series") && <p className="mt-2 text-xs text-zinc-400">Year applies to featured {category === "films" ? "films" : "series"}, not YouTube videos.</p>}{(customFilter||releaseYear)&&<button onClick={()=>{setCustomFilter("");setReleaseYear("")}} className="mt-2 text-xs underline text-zinc-400">Clear filters</button>}</details>}
       </div>
 
-      {titleCategory ? <div className="my-5" role="group" aria-label="Content view"><p className="mb-2 text-xs text-zinc-400">Choose what to browse</p><div className="flex flex-wrap gap-2">{([['titles',category==='films'?'Films':category==='series'?'Series':'Anime'],['youtube','YouTube videos']] as const).map(([view,label])=><button key={view} type="button" aria-pressed={selectedView===view} onClick={()=>setTitleView({context:sourceContext,view})} className={`rounded-full px-4 py-2 text-sm font-bold ${selectedView===view?'bg-white text-black':'bg-zinc-800 text-zinc-300'}`}>{label}</button>)}</div>{selectedView==='youtube'&&<p className="mt-2 text-xs text-zinc-400">YouTube videos may include trailers, clips and other results—not necessarily full titles.</p>}</div> : <SourceControls enabled={enabled} toggle={toggle} label="Featured" />}
+      {titleCategory ? <div className="my-5" role="group" aria-label="Content view"><p className="mb-2 text-xs text-zinc-400">Choose what to browse</p><div className="flex flex-wrap gap-2">{([['titles',category==='films'?'Films':category==='series'?'Series':'Anime'],['youtube','YouTube videos']] as const).map(([view,label])=><button key={view} type="button" aria-pressed={selectedView===view} onClick={()=>{if(view==='youtube'){pageController.current?.abort();pageController.current=null;setPageInfo(v=>({...v,loading:false}))}setTitleView({context:sourceContext,view})}} className={`rounded-full px-4 py-2 text-sm font-bold ${selectedView===view?'bg-white text-black':'bg-zinc-800 text-zinc-300'}`}>{label}</button>)}</div>{selectedView==='youtube'&&<p className="mt-2 text-xs text-zinc-400">YouTube videos may include trailers, clips and other results—not necessarily full titles.</p>}</div> : <SourceControls enabled={enabled} toggle={toggle} label="Featured" />}
       {((titleCategory && selectedView==='youtube') || (!titleCategory && ready && enabled.youtube))&&<YouTubeExplore key={category} identity={category==='films'?'youtube-film':category==='series'?'youtube-series':category==='anime'?'youtube-anime':category} topic={category==='films'?'movies':category==='series'?'television series':category==='anime'?'anime':category==='mixes'?'dj mixes':category==='playlists'?'music playlist':category==='podcasts'?'podcasts':'music'} presets={CATEGORY_OPTIONS[category]?.filter(x=>x!=="Trending")||[]}/>}
       {((titleCategory && selectedView==='titles') || (!titleCategory && ready && enabled.featured))&&<>
       {/* Netflix-style Sub-Category Option Pills */}

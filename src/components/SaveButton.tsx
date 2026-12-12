@@ -23,8 +23,10 @@ interface SaveButtonProps {
 export function SaveButton({ item, variant = "icon", className = "" }: SaveButtonProps) {
   const {activeProfile}=useHub();
   const [saved, setSaved] = useState(false);
+  const [error,setError]=useState(false);
 
   useEffect(() => {
+    setError(false);
     setSaved(isInSavedList(item.id,activeProfile.id));
     const sync = () => setSaved(isInSavedList(item.id,activeProfile.id));
     window.addEventListener(MY_LIST_CHANGED_EVENT, sync);
@@ -38,12 +40,12 @@ export function SaveButton({ item, variant = "icon", className = "" }: SaveButto
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    setSaved(toggleSavedList(item,activeProfile.id));
+    try{setSaved(toggleSavedList(item,activeProfile.id));setError(false)}catch{setError(true)}
   };
 
   if (variant === "pill") {
     return (
-      <button
+      <> <button
         type="button"
         onClick={handleClick}
         aria-pressed={saved}
@@ -55,12 +57,12 @@ export function SaveButton({ item, variant = "icon", className = "" }: SaveButto
         } ${className}`}
       >
         {saved ? "✓ In My List" : "+ My List"}
-      </button>
+      </button>{error&&<span role="alert" className="ml-2 text-xs text-amber-300">My List could not be updated. No changes were made.</span>}</>
     );
   }
 
   return (
-    <button
+    <> <button
       type="button"
       onClick={handleClick}
       aria-pressed={saved}
@@ -73,6 +75,6 @@ export function SaveButton({ item, variant = "icon", className = "" }: SaveButto
       } ${className}`}
     >
       {saved ? "✓" : "+"}
-    </button>
+    </button>{error&&<span role="alert" className="ml-2 text-xs text-amber-300">My List could not be updated. No changes were made.</span>}</>
   );
 }

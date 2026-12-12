@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DiscoverItem } from "@/app/api/discover/route";
-import { MY_LIST_CHANGED_EVENT, getSavedList, readSavedListForEdit, removeSavedItems, restoreSavedItems, type RemovedSavedItem } from "@/lib/myList";
+import { MY_LIST_CHANGED_EVENT, readSavedListForEdit, removeSavedItems, restoreSavedItems, type RemovedSavedItem } from "@/lib/myList";
 import {readListContext,saveListContext} from '@/lib/listReturn';
 import {CUSTOM_LISTS_EVENT,getCustomLists,addToCustomList,type CustomList} from '@/lib/customLists';
 import { useHub } from "@/lib/store";
@@ -24,7 +24,7 @@ function MyListContent() {
   const [details,setDetails]=useState<DiscoverItem|null>(null);
   const closeDetails=useCallback(()=>setDetails(null),[]);
   const [items, setItems] = useState<DiscoverItem[]>([]);
-  const [ready,setReady]=useState(false);
+  const [ready,setReady]=useState(false),[listError,setListError]=useState(false);
   const [limit,setLimit]=useState(()=>restored?.limit||48);
   const [search,setSearch]=useState(()=>restored?.search||"");const [group,setGroup]=useState(()=>restored?.group||"All");
   const [sort,setSort]=useState<'saved'|'title'>(()=>restored?.sort||'saved');
@@ -39,7 +39,7 @@ function MyListContent() {
   const categoryTotal=group==='All'?items.length:items.filter(i=>categoryOf(i)===group).length;
 
   useEffect(() => {
-    const refresh = () => {setItems(getSavedList(activeProfile.id));setReady(true)};
+    const refresh = () => {try{setItems(readSavedListForEdit(activeProfile.id));setListError(false)}catch{setItems([]);setListError(true)}setReady(true)};
     refresh();
     window.addEventListener(MY_LIST_CHANGED_EVENT, refresh);
     window.addEventListener("focus", refresh);
@@ -77,6 +77,8 @@ function MyListContent() {
     try{const result=restoreSavedItems(activeProfile.id,undo);setUndo([]);setNotice(`Restored ${result.restored} ${result.restored===1?'item':'items'}.${result.alreadySaved?` ${result.alreadySaved} already saved and left unchanged.`:''}`)}
     catch{setNotice('Could not restore items. Try Undo again.');}
   };
+
+  if(ready&&listError)return <main className="min-h-screen bg-[#0b0b0f] pt-28 px-4 text-white"><h1 className="text-2xl font-bold">My List</h1><p role="alert" className="mt-4 text-amber-300">My List could not be read. Your saved data was not changed. Check device storage and try again.</p><button type="button" onClick={()=>window.dispatchEvent(new Event(MY_LIST_CHANGED_EVENT))} className="mt-4 rounded bg-white/10 px-4 py-2">Try again</button></main>;
 
   return (
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
