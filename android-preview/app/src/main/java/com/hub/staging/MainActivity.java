@@ -44,6 +44,8 @@ import java.util.Collections;
 public final class MainActivity extends Activity {
   private static final String HOME = "https://hub-cloudflare.hub-2d4.workers.dev/";
   private WebView web;
+  private WebView camelWeb;
+  private volatile String camelPage;
   private static java.lang.ref.WeakReference<MainActivity> activeActivity=new java.lang.ref.WeakReference<>(null);
   static void deliverMediaCommand(String action,long ms){MainActivity a=activeActivity.get();if(a!=null)a.runOnUiThread(()->a.dispatchMediaCommand(action,ms));}
   void dispatchMediaCommand(String action,long ms){if(web==null)return;String value;if("play".equals(action)||"pause".equals(action))value="'"+action+"'";else if("seek".equals(action)&&ms>=0&&ms<=604800000L)value="{seek:"+(ms/1000.0)+"}";else return;web.evaluateJavascript("window.dispatchEvent(new CustomEvent('hub:media-command',{detail:"+value+"}))",null);}
@@ -221,6 +223,45 @@ public final class MainActivity extends Activity {
       if (request.isForMainFrame()) Toast.makeText(MainActivity.this, "Could not load this page. Check your connection and try again.", Toast.LENGTH_LONG).show();
     }
   }
+  // Keep third-party pages separate from Hub's origin-scoped native bridge.
+  private void openCamel(String url) {
+    if (!PopupPolicy.isCamel(url)) return;
+    closeCamel();
+    camelWeb = new WebView(this);
+    WebView view=camelWeb;
+    view.setBackgroundColor(Color.BLACK);
+    WebSettings settings=view.getSettings();
+    settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
+    settings.setUseWideViewPort(true); settings.setLoadWithOverviewMode(true);
+    settings.setMediaPlaybackRequiresUserGesture(false);
+    settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
+    settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(true);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    CookieManager.getInstance().setAcceptThirdPartyCookies(view,true);
+    view.setWebViewClient(new WebViewClient(){
+      @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
+        Uri uri=request.getUrl();
+        // No external intent handoff, non-HTTPS navigation or credential URLs.
+        return handleUri(uri);
+      }
+      @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){camelPage=url;super.onPageStarted(v,url,icon);}
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
+        WebResourceResponse blocked=adblock.filter(request,camelPage);
+        return blocked!=null?blocked:super.shouldInterceptRequest(v,request);
+      }
+      @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error){
+        if(request.isForMainFrame())Toast.makeText(MainActivity.this,"Could not load this page. Check your connection and try again.",Toast.LENGTH_LONG).show();
+      }
+    });
+    view.setWebChromeClient(new HubChrome());
+    root.addView(view,new FrameLayout.LayoutParams(-1,-1));
+    view.loadUrl(url);
+  }
+  private void closeCamel(){
+    if(camelWeb==null)return;
+    WebView old=camelWeb;camelWeb=null;camelPage=null;
+    root.removeView(old);old.stopLoading();old.loadUrl("about:blank");old.destroy();
+  }
   private final class HubChrome extends WebChromeClient {
     @Override public boolean onCreateWindow(WebView source, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
       if (!isUserGesture) return false;
@@ -230,7 +271,9 @@ public final class MainActivity extends Activity {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
           Uri uri=request.getUrl();
           // Never replace the playing page with a popup destination.
-          if(uri!=null && PopupPolicy.allow(uri.toString())) {
+          if(uri!=null && source==web && PopupPolicy.isCamel(uri.toString())) {
+            openCamel(uri.toString());
+          } else if(uri!=null && source==web && PopupPolicy.allow(uri.toString())) {
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}
           }
           v.post(v::destroy);
@@ -247,7 +290,7 @@ public final class MainActivity extends Activity {
       orientationBeforeFullScreen=getRequestedOrientation();
       uiFlagsBeforeFullScreen=getWindow().getDecorView().getSystemUiVisibility();
       getWindow().getDecorView().setSystemUiVisibility(uiFlagsBeforeFullScreen|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-      fullScreenView=view; fullScreenCallback=callback; web.setVisibility(View.GONE);
+      fullScreenView=view; fullScreenCallback=callback; (camelWeb!=null?camelWeb:web).setVisibility(View.GONE);
       setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
       fullScreenControls=new FullscreenControls(MainActivity.this,view);
       root.addView(fullScreenControls,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
@@ -256,16 +299,17 @@ public final class MainActivity extends Activity {
   }
   private void closeFullScreen() {
     if(fullScreenView==null)return;
-    if(fullScreenControls!=null){fullScreenControls.restore();fullScreenControls.removeView(fullScreenView);root.removeView(fullScreenControls);fullScreenControls=null;} fullScreenView=null; web.setVisibility(View.VISIBLE);
+    if(fullScreenControls!=null){fullScreenControls.restore();fullScreenControls.removeView(fullScreenView);root.removeView(fullScreenControls);fullScreenControls=null;} fullScreenView=null; (camelWeb!=null?camelWeb:web).setVisibility(View.VISIBLE);
     getWindow().getDecorView().setSystemUiVisibility(uiFlagsBeforeFullScreen);
     setRequestedOrientation(orientationBeforeFullScreen);
     if(fullScreenCallback!=null){ WebChromeClient.CustomViewCallback cb=fullScreenCallback;fullScreenCallback=null;cb.onCustomViewHidden(); }
   }
   @Override public void onBackPressed() {
     if(fullScreenView!=null){closeFullScreen();return;}
+    if(camelWeb!=null){if(camelWeb.canGoBack())camelWeb.goBack();else closeCamel();return;}
     if(web!=null && web.canGoBack()){web.goBack();return;}
     super.onBackPressed();
   }
   @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);if(web!=null)web.saveState(state);}
-  @Override protected void onDestroy(){if(activeActivity.get()==this)activeActivity.clear();stopService(new Intent(this,HubMediaService.class));if(updater!=null)updater.close();handler.removeCallbacksAndMessages(null);closeFullScreen();if(web!=null){if(refreshLayout!=null)refreshLayout.removeView(web);web.destroy();web=null;}super.onDestroy();}
+  @Override protected void onDestroy(){if(activeActivity.get()==this)activeActivity.clear();stopService(new Intent(this,HubMediaService.class));if(updater!=null)updater.close();handler.removeCallbacksAndMessages(null);closeFullScreen();closeCamel();if(web!=null){if(refreshLayout!=null)refreshLayout.removeView(web);web.destroy();web=null;}super.onDestroy();}
 }
