@@ -48,7 +48,7 @@ final class HubUpdater {
   void check(){
     if(busy||shown||destroyed)return;busy=true;
     executor.execute(()->{try{
-      HttpURLConnection c=connect("update.json");byte[] bytes;
+      HttpURLConnection c=connect("update-current.json");byte[] bytes;
       try(InputStream in=c.getInputStream()){java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buf=new byte[1024];int n,total=0;while((n=in.read(buf))!=-1){total+=n;if(total>8192)throw new Exception("Manifest too large");out.write(buf,0,n);}bytes=out.toByteArray();}finally{c.disconnect();}
       JSONObject json=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));long code=json.getLong("versionCode");String digest=json.getString("sha256");
       if(!UpdatePolicy.validOffer(installedVersion(),code,digest))return;

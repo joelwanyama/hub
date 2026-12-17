@@ -2,7 +2,7 @@ plugins { id 'com.android.application'; id 'com.google.gms.google-services' }
 android {
  namespace 'com.hub.staging'
  compileSdk 35
- defaultConfig { applicationId 'com.hub.preview'; minSdk 26; targetSdk 35; versionCode 13; versionName '2.10' }
+ defaultConfig { applicationId 'com.hub.preview'; minSdk 26; targetSdk 35; versionCode 14; versionName '2.11' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  signingConfigs { preview { storeFile file(System.getenv('HUB_PREVIEW_KEYSTORE') ?: '/nonexistent'); storePassword System.getenv('HUB_PREVIEW_KEYPASS'); keyAlias 'hub-preview'; keyPassword System.getenv('HUB_PREVIEW_KEYPASS') } }
  buildTypes { debug { signingConfig signingConfigs.preview; debuggable false } }
