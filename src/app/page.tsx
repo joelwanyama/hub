@@ -37,6 +37,7 @@ export default function HomePage() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [rows, setRows] = useState<FeedRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [feedIncomplete, setFeedIncomplete] = useState(false);
   const [youtubeStatus, setYoutubeStatus] = useState<"disconnected" | "connected" | "unavailable">("disconnected");
   const requestVersion = useRef(0);
   const lastFeedRefresh = useRef(0);
@@ -102,18 +103,18 @@ export default function HomePage() {
         {title:"Your liked YouTube videos", href:"/youtube-library", items:likedItems},
         {title:"Your public YouTube playlists", href:"/youtube-library", items:publicPlaylists},
       ].filter(row => row.items.length > 0);
+      let failures=0;
       const results = await Promise.all(
         queries.map(async (entry) => {
-          const res = await fetch(
-            `/api/discover?q=${encodeURIComponent(entry.q)}&format=${entry.format}&private=1`
-          );
-          const data = await res.json();
-          const rawItems = Array.isArray(data.items) ? (data.items as DiscoverItem[]) : [];
-          return {
-            title: entry.title,
-            href: entry.href,
-            items: rawItems,
-          };
+          try {
+            const res = await fetch(`/api/discover?q=${encodeURIComponent(entry.q)}&format=${entry.format}&private=1`);
+            if (!res.ok) throw new Error('Discovery unavailable');
+            const data = await res.json();
+            return { title: entry.title, href: entry.href, items: Array.isArray(data.items) ? (data.items as DiscoverItem[]) : [] };
+          } catch {
+            failures++;
+            return { title: entry.title, href: entry.href, items: [] as DiscoverItem[] };
+          }
         })
       );
       const deduped = [...personalRows, ...results].map((row) => ({
@@ -124,9 +125,9 @@ export default function HomePage() {
           return true;
         }),
       }));
-      if (requestVersion.current === version) setRows(deduped.filter((r) => r.items.length > 0));
+      if (requestVersion.current === version) {setRows(deduped.filter((r) => r.items.length > 0));setFeedIncomplete(failures>0);}
     } catch {
-      if (requestVersion.current === version) setRows([]);
+      if (requestVersion.current === version) {setRows([]);setFeedIncomplete(true);}
     } finally {
       if (requestVersion.current === version) setLoading(false);
     }
@@ -225,8 +226,7 @@ export default function HomePage() {
           </>
         ) : (
           <div className="relative z-10 w-full mx-auto max-w-[1600px] px-4 md:px-10 pb-20 pt-28">
-            <div className="h-10 w-72 animate-pulse rounded bg-zinc-800" />
-            <div className="mt-4 h-5 w-48 animate-pulse rounded bg-zinc-800" />
+            {loading ? <><div className="h-10 w-72 animate-pulse rounded bg-zinc-800" /><div className="mt-4 h-5 w-48 animate-pulse rounded bg-zinc-800" /></> : <><h1 className="text-3xl font-bold">Find your sound</h1><p className="mt-3 text-zinc-400">Music picks are unavailable right now. Try again or explore another section.</p><button type="button" onClick={()=>loadFeed(taste||{genres:['Pop'],artists:[]})} className="mt-5 rounded bg-white px-5 py-2 font-bold text-black">Retry music</button></>}
           </div>
         )}
       </section>
@@ -273,6 +273,7 @@ export default function HomePage() {
       <div className="mx-auto max-w-[1600px] px-4 md:px-10 mb-4 text-xs text-zinc-400">
         {youtubeStatus === "connected" ? <>Connected to YouTube; available likes and subscriptions personalize this feed. <Link className="underline" href="/youtube-library">Manage connection</Link></> : youtubeStatus === "unavailable" ? <>YouTube library unavailable; showing your selected tastes instead. <Link className="underline" href="/youtube-library">Check connection</Link></> : <>Recommendations use your selected tastes. <Link className="underline" href="/youtube-library">Connect YouTube</Link> to personalize further.</>}
       </div>
+      {feedIncomplete&&rows.length>0&&<p role="status" className="mx-auto max-w-[1600px] px-4 md:px-10 mb-4 text-xs text-zinc-400">Some music picks could not load. <button type="button" onClick={()=>loadFeed(taste||{genres:['Pop'],artists:[]})} className="underline">Try again</button></p>}
       {/* Carousel Stack */}
       <div className="relative z-20 space-y-8 md:space-y-10">
         {loading && rows.length === 0 ? (
