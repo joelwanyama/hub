@@ -42,7 +42,7 @@ export function MiniPlayerBar() {
       />
 
       {!isExpanded && (
-        <div className={`fixed ${showQuickNav ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-0"} inset-x-0 z-40 border-t border-white/15 bg-[#121216]/95 px-4 py-2.5 backdrop-blur-md shadow-2xl`}>
+        <div className={`fixed ${showQuickNav ? "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-0" : "bottom-0"} inset-x-0 z-[60] border-t border-white/15 bg-[#121216]/95 px-4 py-2.5 backdrop-blur-md shadow-2xl`}>
           {showUpNext && <div className="mx-auto mb-2 max-w-7xl"><div className="flex items-center justify-between text-xs text-zinc-300"><span>More from this selection</span><button onClick={()=>setShowUpNext(false)}>Close</button></div>{related.length?<div className="mt-2 flex gap-2 overflow-x-auto pb-1">{related.map(item=><button key={item.id} onClick={()=>playItem(item,queue)} className="w-32 shrink-0 text-left rounded bg-zinc-800 p-2"><span className="block truncate text-xs font-semibold">{item.title}</span><span className="block truncate text-[10px] text-zinc-400">{item.creator}</span></button>)}</div>:<p className="mt-2 text-xs text-zinc-400">No other items in this selection. Browse a shelf to find more.</p>}</div>}
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
             <button

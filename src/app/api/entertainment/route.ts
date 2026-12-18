@@ -79,7 +79,7 @@ async function fetchTmdbResult(type: "movie" | "tv", genre:string, search:string
     id: `tmdb-${type}-${item.id}`,
     kind: type === "movie" ? "film" : "series",
     title: (item.title as string) || (item.name as string) || "Untitled",
-    subtitle: type === "movie" ? "Trending Film" : "Trending Series",
+    subtitle: search ? (type === "movie" ? "Film" : "Series") : (type === "movie" ? "Trending Film" : "Trending Series"),
     overview: typeof item.overview === "string" ? item.overview.slice(0,2000) : "",
     posterUrl: item.poster_path ? `https://image.tmdb.org/t/p/w780${item.poster_path}` : "",
     backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path}` : "",

@@ -107,7 +107,7 @@ function MyListContent() {
             className="mt-4 inline-block rounded-md bg-[#e50914] px-5 py-2 text-xs font-bold text-white"
           >
             Discover Content
-          </Link>
+          </Link><div className="mt-4 flex flex-wrap justify-center gap-3 text-sm"><Link href="/browse/films" className="underline text-zinc-300">Explore films</Link><Link href="/browse/music" className="underline text-zinc-300">Explore music</Link><Link href="/matches" className="underline text-zinc-300">Explore matches</Link></div>
         </div>
       ) : (
         <div className="space-y-9">{Array.from(new Set(visible.map(categoryOf))).sort().map(group => <section key={group}><h2 className="text-lg font-bold text-white mb-3">{group}</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
