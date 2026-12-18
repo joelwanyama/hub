@@ -79,7 +79,7 @@ export default function ProfilesPage() {
           href="/"
           className="text-sm font-semibold text-[#a6a9b8] hover:text-[#f4f4f7] transition-colors"
         >
-          Back to Browse
+          Back to Home
         </Link>
       </header>
 
@@ -90,7 +90,7 @@ export default function ProfilesPage() {
         <p className="mt-2 text-sm text-[#a6a9b8] text-center">
           {managing
             ? "Select any profile to update preferences, autoplay, or Kids mode."
-            : "Switch profiles to personalize your Continue Watching and My List."}
+            : "Switch profiles to keep your saved items and recently opened items separate on this device."}
         </p>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-8 max-w-4xl">

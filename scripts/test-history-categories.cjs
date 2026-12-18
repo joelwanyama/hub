@@ -15,7 +15,7 @@ const assert=require('assert');
   const categories=p.getByRole('group',{name:'History categories'});
   await categories.getByRole('button',{name:'Films',exact:true}).click();await p.getByRole('button',{name:'History Film Film'}).waitFor();
   assert.equal(await p.getByText('History Series',{exact:true}).count(),0);
-  await p.getByRole('button',{name:'History Film Film'}).click();await p.getByRole('button',{name:'Minimize player'}).click();await p.getByRole('button',{name:'Up next'}).click();await p.getByText('No other items in this selection.',{exact:false}).waitFor();await p.getByRole('button',{name:'Close mini player'}).click();
+  await p.getByRole('button',{name:'History Film Film'}).click();await p.getByRole('dialog',{name:'Details: History Film'}).getByRole('button',{name:'Play Movie'}).click();await p.getByRole('button',{name:'Minimize player'}).click();await p.getByRole('button',{name:'Up next'}).click();await p.getByText('No other items in this selection.',{exact:false}).waitFor();await p.getByRole('button',{name:'Close mini player'}).click();await p.getByRole('button',{name:'Close title details'}).click();
   await categories.getByRole('button',{name:'Series',exact:true}).click();await p.getByRole('button',{name:'Remove History Series from history'}).click();
   await p.getByText('History Film',{exact:true}).first().waitFor();assert.equal(await categories.getByRole('button',{name:'All',exact:true}).getAttribute('aria-pressed'),'true');
   await p.goto(root+'/profiles');await p.getByRole('button',{name:'Add Profile'}).click();await p.getByPlaceholder('Enter name').fill('Second');await p.locator('form').getByRole('button',{name:'Save Profile'}).click();await p.goto(root+'/history');await p.getByText('No history yet.').waitFor();

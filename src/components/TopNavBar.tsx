@@ -60,7 +60,6 @@ export function TopNavBar() {
 
   useEffect(() => {
     if (pathname === "/search") {
-      setSearchOpen(true);
       setQuery(searchParams.get("q") ?? "");
     }
   }, [pathname, searchParams]);
@@ -136,7 +135,7 @@ export function TopNavBar() {
       }`}
     >
       <div className="mx-auto max-w-[1600px] px-4 md:px-10 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-6 lg:gap-8">
+        <div className={`flex items-center gap-6 lg:gap-8 ${searchOpen ? "hidden sm:flex" : ""}`}>
           <div className="flex items-center gap-3">
             <button
               type="button"

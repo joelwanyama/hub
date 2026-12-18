@@ -22,7 +22,18 @@ function SearchResultsInner(){
  const [videoState,setVideoState]=useState<'loading'|'ready'|'error'>('ready');
  const [selected,setSelected]=useState<EntertainmentItem|null>(null);
  const [retry,setRetry]=useState(0);
+ const [searchText,setSearchText]=useState(q);
+ useEffect(()=>setSearchText(q),[q]);
  const close=useCallback(()=>setSelected(null),[]);
+ function submitSearch(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  const value=searchText.trim().slice(0,80);
+  if(!value){router.push('/search');return}
+  const p=new URLSearchParams({q:value});
+  if(scope)p.set('scope',scope);
+  router.push(`/search?${p}`);
+ }
+ function searchAllTitles(){const p=new URLSearchParams(params.toString());p.delete('scope');router.push(`/search?${p}`)}
  useEffect(()=>{
   if(!q){setTitles({});return}
   const controller=new AbortController();
@@ -56,8 +67,14 @@ function SearchResultsInner(){
  const queue=Object.values(titles).flatMap(r=>r?.items||[]).map(entertainmentPlayable).filter((x):x is DiscoverItem=>!!x);
  return <main className="min-h-screen bg-[#0b0b0f] pt-24 pb-24 px-4 md:px-10 mx-auto max-w-[1600px]">
   <h1 className="text-2xl md:text-3xl font-bold text-white">{q?`Results for “${q}”`:'Search Hub'}</h1>
-  {!q?<p className="mt-3 text-sm text-zinc-400">Find films, series, anime, music, podcasts and videos. Use the search box above to get started.</p>:<>
-   <p className="mt-2 text-sm text-zinc-400">Explore titles and videos from different sources. Playback availability varies.</p>
+  <form onSubmit={submitSearch} role="search" className="mt-4 flex w-full max-w-xl gap-2">
+   <label htmlFor="hub-page-search" className="sr-only">Search Hub</label>
+   <input id="hub-page-search" type="search" maxLength={80} value={searchText} onChange={event=>setSearchText(event.target.value)} placeholder="Titles, music, podcasts and more" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-zinc-900 px-3 py-3 text-sm text-white placeholder:text-zinc-400 focus:outline-2 focus:outline-white"/>
+   <button type="submit" className="rounded-lg bg-white px-4 py-3 text-sm font-bold text-black">Search</button>
+  </form>
+  {!q?<p className="mt-3 text-sm text-zinc-400">Find films, series, anime, music, podcasts and videos.</p>:<>
+   <p className="mt-3 text-sm text-zinc-400">Explore titles and videos from different sources. Playback availability varies.</p>
+   {scope&&<p className="mt-3 text-sm text-zinc-300">Title results are limited to {categories.find(c=>c.id===scope)?.label}. <button type="button" onClick={searchAllTitles} className="font-semibold text-white underline">Search all titles</button></p>}
    <div className="mt-7 space-y-7" aria-label="Title results">{groups.map(({id,label})=>{const result=titles[id];return <section key={id} aria-label={`${label} results`}>
     <h2 className="text-lg font-bold text-white">{label}</h2>
     {result?.status==='loading'||!result?<p role="status" className="mt-3 text-sm text-zinc-400">Searching {label.toLowerCase()}…</p>:result.status==='error'?<p role="status" className="mt-3 text-sm text-amber-300">{label} are temporarily unavailable. <button type="button" onClick={()=>setRetry(n=>n+1)} className="underline">Try again</button></p>:!result.items.length?<p className="mt-3 text-sm text-zinc-500">No {label.toLowerCase()} found.</p>:<div className="mt-3 flex gap-3 overflow-x-auto pb-2">{result.items.map(item=><button key={item.id} type="button" aria-label={`Details: ${item.title}`} onClick={()=>setSelected(item)} className="w-32 sm:w-40 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-zinc-900 text-left hover:border-white/40 focus-visible:outline-2 focus-visible:outline-white">{item.posterUrl?<img src={item.posterUrl} alt="" loading="lazy" className="aspect-[2/3] w-full object-cover"/>:<div className="aspect-[2/3] bg-zinc-800"/>}<span className="block p-2 text-sm font-semibold line-clamp-2">{item.title}</span>{item.year&&<span className="block px-2 pb-2 text-xs text-zinc-400">{item.year}</span>}</button>)}</div>}

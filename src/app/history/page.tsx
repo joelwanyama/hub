@@ -1,6 +1,7 @@
 "use client";
 
 import React, {useCallback, useEffect, useState} from "react";
+import Link from "next/link";
 import type {DiscoverItem} from "@/app/api/discover/route";
 import {useHub} from "@/lib/store";
 import {categoryOf, readHistoryForEdit, removeHistory, HISTORY_EVENT} from "@/lib/history";
@@ -48,12 +49,12 @@ export default function History() {
       </div>
     </details>}
     {items.length > 0 && !visible.length && <p className="mt-6 text-zinc-400">No history matches these filters.</p>}
-    {historyError ? <p role="alert" className="mt-8 text-amber-300">History could not be read. Existing history was not changed.</p> : !items.length && <p className="mt-8 text-zinc-400">No history yet.</p>}
+    {historyError ? <p role="alert" className="mt-8 text-amber-300">History could not be read. Existing history was not changed.</p> : !items.length && <div className="mt-8"><p className="text-zinc-400">No history yet. Items you open in Hub will appear here.</p><Link href="/browse" className="mt-4 inline-block rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Explore Hub</Link></div>}
     {Array.from(new Set(visible.map(categoryOf))).sort().map(category => <section key={category} className="mt-8">
       <h2 className="text-lg font-bold">{category}</h2>
       <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {visible.filter(item => categoryOf(item) === category).map(item => <div className="rounded border border-white/10 bg-zinc-900 p-3" key={item.id}>
-          <button type="button" className="text-left w-full" onClick={() => playItem(item, visible)}>
+          <button type="button" className="text-left w-full" onClick={() => savedEntertainmentDetails(item) ? setDetails(item) : playItem(item, visible)}>
             {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" className="w-full aspect-video object-cover rounded"/> : <div aria-hidden="true" className="w-full aspect-video rounded bg-zinc-800"/>}
             <p className="mt-2 text-sm font-semibold">{item.title}</p><p className="text-xs text-zinc-400">{item.creator}</p>
           </button>
