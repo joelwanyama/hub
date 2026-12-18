@@ -78,7 +78,7 @@ function MyListContent() {
     catch{setNotice('Could not restore items. Try Undo again.');}
   };
 
-  if(ready&&listError)return <main className="min-h-screen bg-[#0b0b0f] pt-28 px-4 text-white"><h1 className="text-2xl font-bold">My List</h1><p role="alert" className="mt-4 text-amber-300">My List could not be read. Your saved data was not changed. Check device storage and try again.</p><button type="button" onClick={()=>window.dispatchEvent(new Event(MY_LIST_CHANGED_EVENT))} className="mt-4 rounded bg-white/10 px-4 py-2">Try again</button></main>;
+  if(ready&&listError)return <div className="min-h-screen bg-[#0b0b0f] pt-28 px-4 text-white"><h1 className="text-2xl font-bold">My List</h1><p role="alert" className="mt-4 text-amber-300">My List could not be read. Your saved data was not changed. Check device storage and try again.</p><button type="button" onClick={()=>window.dispatchEvent(new Event(MY_LIST_CHANGED_EVENT))} className="mt-4 rounded bg-white/10 px-4 py-2">Try again</button></div>;
 
   return (
     <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-16 px-4 md:px-10 mx-auto max-w-[1600px]">
@@ -119,7 +119,7 @@ function MyListContent() {
               <button
                 type="button"
                 onClick={() => {
-                  playItem(item, visible);
+                  if(savedEntertainmentDetails(item))setDetails(item);else playItem(item, visible);
                 }}
                 className="w-full text-left"
               >

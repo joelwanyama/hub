@@ -32,7 +32,7 @@ export default function History() {
     if (group !== "All" && !categories.includes(group)) setGroup("All");
   }, [items, group]);
 
-  return <main className="mx-auto max-w-[1600px] min-h-screen px-4 md:px-10 pt-24 pb-16">
+  return <div className="mx-auto max-w-[1600px] min-h-screen px-4 md:px-10 pt-24 pb-16">
     <h1 className="text-3xl font-bold">Recently opened</h1>
     <p className="mt-3 text-sm text-zinc-400">Items opened in Hub for {activeProfile.name} are saved on this device. External playback and exact progress may not be recorded.</p>
     {items.length > 0 && <div role="group" aria-label="History categories" className="mt-5 flex gap-2 overflow-x-auto pb-2">
@@ -64,5 +64,5 @@ export default function History() {
       </div>
     </section>)}
     {details&&savedEntertainmentDetails(details)&&<EntertainmentDetails item={savedEntertainmentDetails(details)!} original={details} queue={visible} onClose={closeDetails}/>}
-  </main>;
+  </div>;
 }

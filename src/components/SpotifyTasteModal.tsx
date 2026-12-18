@@ -1,7 +1,8 @@
 "use client";
 import {useHub} from "@/lib/store";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import {useDialogBack} from "@/lib/useDialogBack";
 
 export interface UserTaste {
   genres: string[];
@@ -55,8 +56,27 @@ export function SpotifyTasteModal({
   const [genres, setGenres] = useState<string[]>(initialTaste?.genres ?? []);
   const [artists, setArtists] = useState<string[]>(initialTaste?.artists ?? []);
   const [customVibe, setCustomVibe] = useState(initialTaste?.customVibe ?? "");
+  const panelRef=useRef<HTMLDivElement>(null), closeRef=useRef<HTMLButtonElement>(null), onCloseRef=useRef(onClose);
+  onCloseRef.current=onClose;
+  const isTopDialog=useDialogBack(open && !!onClose,()=>onCloseRef.current?.());
 
   useEffect(() => { if (open) { setStep(1); setGenres(initialTaste?.genres ?? []); setArtists(initialTaste?.artists ?? []); setCustomVibe(initialTaste?.customVibe ?? ""); } }, [open]); // reset on each opening, without resetting edits while open
+  useEffect(()=>{
+    if(!open)return;
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    (closeRef.current||panelRef.current)?.focus();
+    const key=(event:KeyboardEvent)=>{
+      if(!isTopDialog() || document.querySelector('[role="dialog"][aria-modal="true"]:not([data-music-preferences])'))return;
+      if(event.key==='Escape' && onCloseRef.current){event.preventDefault();onCloseRef.current();return}
+      if(event.key!=='Tab')return;
+      const controls=Array.from(panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')||[]);
+      if(!controls.length)return;
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey && (document.activeElement===first || !panelRef.current?.contains(document.activeElement))){event.preventDefault();last.focus()}
+      else if(!event.shiftKey && (document.activeElement===last || !panelRef.current?.contains(document.activeElement))){event.preventDefault();first.focus()}
+    };
+    window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);if(previous?.isConnected)previous.focus()};
+  },[open]);
 
   const handleConnectYouTube = () => {
     window.location.assign(`/api/youtube/auth?profile=${encodeURIComponent(activeProfile.id)}`);
@@ -86,14 +106,14 @@ export function SpotifyTasteModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#121216] shadow-2xl">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="music-preferences-title" data-music-preferences tabIndex={-1} className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#121216] shadow-2xl">
         {/* Top bar */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-6 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-[#e50914]">
               Step {step} of 2
             </p>
-            <h2 className="text-xl font-extrabold text-white">
+            <h2 id="music-preferences-title" className="text-xl font-extrabold text-white">
               {step === 1
                 ? "What do you like to listen to?"
                 : "Choose artists & creators you like"}
@@ -103,6 +123,7 @@ export function SpotifyTasteModal({
             <button
               type="button"
               onClick={onClose}
+              ref={closeRef}
               aria-label="Close music preferences"
               className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white hover:bg-white/20"
             >
@@ -112,7 +133,7 @@ export function SpotifyTasteModal({
         </div>
 
         {/* Body */}
-        <div className="max-h-[62vh] overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
           <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
             <div>
               <p className="text-xs font-bold text-white">Have a YouTube account?</p>
@@ -138,6 +159,7 @@ export function SpotifyTasteModal({
                     key={g.id}
                     type="button"
                     onClick={() => toggleGenre(g.id)}
+                    aria-pressed={selected}
                     className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${g.color} p-4 text-left transition ${
                       selected
                         ? "ring-2 ring-white scale-[1.02]"
@@ -164,6 +186,7 @@ export function SpotifyTasteModal({
                       key={artist}
                       type="button"
                       onClick={() => toggleArtist(artist)}
+                      aria-pressed={selected}
                       className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
                         selected
                           ? "border-white bg-white text-black"
@@ -177,10 +200,11 @@ export function SpotifyTasteModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-400 mb-1.5">
+                <label htmlFor="music-custom-vibe" className="block text-xs font-semibold text-zinc-400 mb-1.5">
                   Or describe any specific vibe / artist (optional)
                 </label>
                 <input
+                  id="music-custom-vibe"
                   type="text"
                   value={customVibe}
                   onChange={(e) => setCustomVibe(e.target.value)}

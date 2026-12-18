@@ -10,7 +10,7 @@ import Link from 'next/link';
 
 type Tab = 'all'|'live'|'upcoming';
 
-export default function SportsPage(){const {activeProfile,hydrated}=useHub();if(!hydrated)return <main className="min-h-screen bg-[#0b0b0f] pt-32 px-4 text-sm text-zinc-400">Loading profile…</main>;return <SportsContent key={activeProfile.id}/> }
+export default function SportsPage(){const {activeProfile,hydrated}=useHub();if(!hydrated)return <div className="min-h-screen bg-[#0b0b0f] pt-32 px-4 text-sm text-zinc-400">Loading profile…</div>;return <SportsContent key={activeProfile.id}/> }
 function SportsContent() {
  const {activeProfile}=useHub();
  const [matches,setMatches]=useState<Match[]>([]);
@@ -49,7 +49,7 @@ function SportsContent() {
  const liveCount=matches.filter(x=>x.group==='live').length;
  const upcomingCount=matches.filter(x=>x.group==='upcoming').length;
  const saved:DiscoverItem|null=selected?{id:`sports-${selected.id}`,kind:'video',format:'video',title:`${selected.home} vs ${selected.away}`,creator:selected.league,thumbnailUrl:'',durationLabel:selected.status,viewCount:'',embedUrl:selected.url,watchUrl:selected.url}:null;
- return <main className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-32 pb-16 mx-auto max-w-[1600px]">
+ return <div className="min-h-screen bg-[#0b0b0f] text-white px-4 md:px-10 pt-32 pb-16 mx-auto max-w-[1600px]">
   <div className="mb-8"><p className="text-xs font-bold text-red-400 uppercase tracking-[.2em]">Hub Sports · Football</p><h1 className="mt-2 text-3xl md:text-4xl font-extrabold">Your match centre</h1><p className="mt-3 text-sm text-zinc-400 max-w-2xl">Follow matches and competitions on this device. Status and scores come from the source and may be delayed or inaccurate.</p></div>
   <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-zinc-300"><span>{followsError?'Followed sports unavailable':`${follows.matches.length} matches · ${follows.leagues.length} competitions followed`}</span><Link href="/settings" className="underline">Alert settings</Link></div>
   {followsError && <p role="alert" className="mb-3 text-sm text-amber-300">{followsError}</p>}
@@ -78,5 +78,5 @@ function SportsContent() {
     </section>)}
   </>}
   {selected && saved && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" aria-label="Match details" onClick={e=>e.stopPropagation()} className="w-full max-w-lg rounded-xl border border-white/15 bg-zinc-950 p-6"><div className="flex justify-between gap-4"><div><p className="text-xs text-red-400">{selected.league} · {selected.status}</p><h2 className="mt-2 text-xl font-bold">{selected.home} vs {selected.away}</h2><p className="mt-2 text-sm text-zinc-400">{selected.score || (selected.group==='upcoming'?matchTime(selected):'See match for time')}</p></div><button aria-label="Close match details" onClick={()=>setSelected(null)} className="self-start text-xl">✕</button></div><p className="mt-4 text-sm text-zinc-400">Open this match on Camel. A listing does not guarantee a stream; availability varies.</p><div className="mt-5 flex flex-wrap gap-2"><a href={selected.url} target="_blank" rel="noopener noreferrer" className="rounded bg-red-700 px-4 py-2 text-sm font-bold">Open Camel ↗</a><SaveButton item={saved} variant="pill" /></div></div></div>}
- </main>
+ </div>
 }

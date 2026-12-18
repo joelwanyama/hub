@@ -65,7 +65,7 @@ function SearchResultsInner(){
  function changeFormat(next:DiscoverFormat){const p=new URLSearchParams(params.toString());p.set('format',next);router.push(`/search?${p}`)}
  const groups=scope?categories.filter(c=>c.id===scope):categories;
  const queue=Object.values(titles).flatMap(r=>r?.items||[]).map(entertainmentPlayable).filter((x):x is DiscoverItem=>!!x);
- return <main className="min-h-screen bg-[#0b0b0f] pt-24 pb-24 px-4 md:px-10 mx-auto max-w-[1600px]">
+ return <div className="min-h-screen bg-[#0b0b0f] pt-24 pb-24 px-4 md:px-10 mx-auto max-w-[1600px]">
   <h1 className="text-2xl md:text-3xl font-bold text-white">{q?`Results for “${q}”`:'Search Hub'}</h1>
   <form onSubmit={submitSearch} role="search" className="mt-4 flex w-full max-w-xl gap-2">
    <label htmlFor="hub-page-search" className="sr-only">Search Hub</label>
@@ -85,6 +85,6 @@ function SearchResultsInner(){
    </section>
   </>}
   {selected&&<EntertainmentDetails item={selected} queue={queue} onClose={close}/>}
- </main>
+ </div>
 }
 export default function SearchPage(){return <Suspense fallback={<div className="min-h-screen bg-[#0b0b0f] pt-24 px-4 text-zinc-400">Loading search…</div>}><SearchResultsInner/></Suspense>}

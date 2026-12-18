@@ -17,7 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hub | Stream Originals, Series & Cinema",
+  title: "Hub | Discover music, films and more",
   description: "Discover music, podcasts, films, anime and sports in Hub.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Hub", statusBarStyle: "black-translucent" },
