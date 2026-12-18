@@ -186,7 +186,7 @@ public final class MainActivity extends Activity {
     catch(Exception ex){Toast.makeText(this,"Could not start YouTube sign-in.",Toast.LENGTH_LONG).show();}
   }
   private static String notificationPath(Intent intent){if(intent==null)return null;String path=intent.getStringExtra("hub_path");if(path==null)path=intent.getStringExtra("path");return NotificationRoute.safe(path);}
-  private void openNotificationPath(){if(web==null||pendingNotificationPath==null)return;String path=pendingNotificationPath;pendingNotificationPath=null;web.loadUrl(HOME.substring(0,HOME.length()-1)+path);}
+  private void openNotificationPath(){if(web==null||pendingNotificationPath==null)return;String path=pendingNotificationPath;pendingNotificationPath=null;if(fullScreenView!=null)closeFullScreen();closeCamel();web.loadUrl(HOME.substring(0,HOME.length()-1)+path);}
   @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);pendingOAuthReturn=intent==null?null:intent.getData();pendingNotificationPath=notificationPath(intent);finishOAuthReturn();openNotificationPath();}
   private void finishOAuthReturn(){
     if(web==null||pendingOAuthReturn==null)return;Uri uri=pendingOAuthReturn;pendingOAuthReturn=null;
@@ -273,6 +273,9 @@ public final class MainActivity extends Activity {
           // Never replace the playing page with a popup destination.
           if(uri!=null && source==web && PopupPolicy.isCamel(uri.toString())) {
             openCamel(uri.toString());
+          } else if(uri!=null && source==camelWeb && PopupPolicy.isCamelSite(uri.toString())) {
+            // Explicit links to Camel itself stay in the existing protected view.
+            camelWeb.loadUrl(uri.toString());
           } else if(uri!=null && source==web && PopupPolicy.allow(uri.toString())) {
             try{startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException ignored){}
           }

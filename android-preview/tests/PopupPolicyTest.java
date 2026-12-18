@@ -7,6 +7,10 @@ public final class PopupPolicyTest {
   for(String s:no)if(PopupPolicy.allow(s))throw new AssertionError("Allowed unapproved link: "+s);
   if(!PopupPolicy.isCamel(yes[0])||!PopupPolicy.isCamel(yes[1])||PopupPolicy.isCamel(yes[2]))throw new AssertionError("Camel must be routed separately from YouTube");
   for(String s:no)if(PopupPolicy.isCamel(s))throw new AssertionError("Unsafe Camel destination: "+s);
+  String[] camelLinks={"https://www.camel1.tv/football/","https://camel1.tv/channel?id=7"};
+  String[] unsafe={"https://www.camel1.tv.evil.example/","https://camel1.tv@evil.example/","http://camel1.tv/","https://camel1.tv:8443/","https://ads.example/"};
+  for(String s:camelLinks)if(!PopupPolicy.isCamelSite(s))throw new AssertionError("Blocked Camel link: "+s);
+  for(String s:unsafe)if(PopupPolicy.isCamelSite(s))throw new AssertionError("Unsafe Camel link: "+s);
   System.out.println("PASS: explicit Camel and YouTube links without arbitrary popup destinations");
  }
 }
