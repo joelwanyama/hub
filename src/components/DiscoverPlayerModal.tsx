@@ -14,7 +14,6 @@ import { LyricsPanel } from "./LyricsPanel";
 import {PlaylistUpNext} from "./PlaylistUpNext";
 import {useAutoLyrics} from "./useAutoLyrics";
 import { useYouTubePlayer } from "./useYouTubePlayer";
-import { useScreenAwake } from "./useScreenAwake";
 import { useGlobalPlayer } from "./GlobalPlayerContext";
 
 interface DiscoverPlayerModalProps {
@@ -32,7 +31,6 @@ export function DiscoverPlayerModal({ item, onClose, onMinimize, expanded }: Dis
   const [pendingNext,setPendingNext]=useState(false);
   const isYoutubePlayer=!!item&&/^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\//i.test(item.embedUrl);
   const yt=useYouTubePlayer(youtubeFrameRef,!!item&&isYoutubePlayer,()=>{if(item?.kind==='video'&&activeProfile.autoplayNext&&hasNextYouTube)setPendingNext(true)},item?.title||'YouTube',item?.creator||'',item?.thumbnailUrl||'');
-  useScreenAwake(!!item&&expanded&&isYoutubePlayer&&yt.playing);
   useEffect(()=>{if(!pendingNext)return;if(!activeProfile.autoplayNext||!hasNextYouTube||!expanded){setPendingNext(false);return}const maybeNext=()=>{const frame=youtubeFrameRef.current,clip=frame?.closest('.overflow-y-auto');if(!frame||document.visibilityState!=='visible')return;const r=frame.getBoundingClientRect(),c=clip?.getBoundingClientRect();const width=Math.max(0,Math.min(r.right,window.innerWidth,c?.right??Infinity)-Math.max(r.left,0,c?.left??0));const height=Math.max(0,Math.min(r.bottom,window.innerHeight,c?.bottom??Infinity)-Math.max(r.top,0,c?.top??0));if(r.width>0&&r.height>0&&width*height>r.width*r.height/2){setPendingNext(false);playNextYouTube()}};maybeNext();window.addEventListener('scroll',maybeNext,true);window.addEventListener('resize',maybeNext);document.addEventListener('visibilitychange',maybeNext);return()=>{window.removeEventListener('scroll',maybeNext,true);window.removeEventListener('resize',maybeNext);document.removeEventListener('visibilitychange',maybeNext)}},[pendingNext,activeProfile.autoplayNext,hasNextYouTube,expanded,playNextYouTube]);
   const [fullScreenError, setFullScreenError] = useState("");
   const [lyricsOpen,setLyricsOpen]=useState(false);

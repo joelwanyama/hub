@@ -18,6 +18,9 @@ import { SportsNotifications } from "./SportsNotifications";
 import { PushPreferenceSync } from "./PushPreferenceSync";
 import { NativePushPrompt } from "./NativePushPrompt";
 import { LegacyAndroidUpdate } from "./LegacyAndroidUpdate";
+import { useScreenAwake } from "./useScreenAwake";
+
+function KeepHubAwake(){useScreenAwake(true);return null;}
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -61,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <PushPreferenceSync />
         <NativePushPrompt />
         <LegacyAndroidUpdate />
+        <KeepHubAwake />
         <MiniPlayerBar />
         <MusicOnboarding />
       </GlobalPlayerProvider>
